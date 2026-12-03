@@ -910,7 +910,7 @@ input[type="reset"]:disabled,
       <div class="grid three">
         <div><label for="wscPQConvertAmount">Amount</label><input id="wscPQConvertAmount" type="number" min="0" step="0.01" placeholder="0.00" inputmode="decimal"></div>
         <div><label for="wscPQConvertUplift">Add percentage</label><input id="wscPQConvertUplift" type="number" min="0" step="0.1" value="0" inputmode="decimal"></div>
-        <div><label for="wscPQConvertFrom">From</label><select id="wscPQConvertFrom"><option value="GBP">GBP — Pound</option><option value="EUR">EUR — Euro</option><option value="USD">USD — US Dollar</option></select></div>
+        <div><label for="wscPQConvertFrom">From</label><select id="wscPQConvertFrom"><option value="GBP">GBP — Pound</option><option value="EUR">EUR — Euro</option><option value="USD">USD — US Dollar</option><option value="__other__">Other…</option></select></div>
         <div><label for="wscPQConvertTo">To</label><select id="wscPQConvertTo"><option value="EUR">EUR — Euro</option><option value="GBP">GBP — Pound</option><option value="USD">USD — US Dollar</option><option value="__other__">Other…</option></select></div>
       </div>
       <div id="wscPQConvertCountryPanel" class="wsc-currency-other" hidden>
@@ -1918,7 +1918,7 @@ function validateTradeShowFields() {
   
 <script>
 // Keep version.txt in sync with this version so installed apps can pick up releases.
-const WSC_VERSION = "1.3.9";
+const WSC_VERSION = "1.3.10";
 let scanner = null;
 let lookupInProgress = false;
 const productCache = new Map();
@@ -10364,12 +10364,16 @@ const currencyCountryAliases = {
 };
 const converterDefaultCurrencies = ['EUR', 'GBP', 'USD'];
 const converterKnownCurrencies = new Set(currencyCountries.flatMap(country => country.currencies));
-const converterStorageKey = 'wscCurrencyConverterV1';
 const converterPairRates = new Map();
 const currencyDisplayNames = new Intl.DisplayNames(['en-GB'], {type: 'currency'});
 const regionDisplayNames = new Intl.DisplayNames(['en-GB'], {type: 'region'});
-let keptConverterCurrencies = [], previousConverterTo = $('convertTo').value, pendingConverterCurrency = null;
-let temporaryConverterCurrency = null;
+const converterSides = ['From', 'To'].map(label => {
+  const select = $('convert' + label);
+  // Keep the existing To preference key so earlier saved currencies still load.
+  const storageKey = label === 'To' ? 'wscCurrencyConverterV1' : 'wscCurrencyConverterFromV1';
+  return {label, select, storageKey, currencies: [], selection: select.value, temporary: null};
+});
+let lookupSide = null, pendingConverterCurrency = null;
 
 function normaliseCurrencyCountry(value) {
   return String(value).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -10379,24 +10383,28 @@ function converterCurrencyLabel(code) {
   return code + ' — ' + currencyDisplayNames.of(code);
 }
 
-function addConverterCurrency(code) {
-  if (!Array.from($('convertTo').options).some(option => option.value === code)) {
+function addConverterCurrency(select, code) {
+  if (!Array.from(select.options).some(option => option.value === code)) {
     const option = document.createElement('option');
     option.value = code;
     option.textContent = converterCurrencyLabel(code);
-    $('convertTo').insertBefore(option, $('convertTo').querySelector('[value="__other__"]'));
+    select.insertBefore(option, select.querySelector('[value="__other__"]'));
   }
 }
 
-function restoreConverterCurrencies() {
+function storeConverterCurrencies(side, currencies, selection) {
+  localStorage.setItem(side.storageKey, JSON.stringify({currencies, [side.label.toLowerCase()]: selection}));
+}
+
+function restoreConverterCurrencies(side) {
   try {
-    const saved = JSON.parse(localStorage.getItem(converterStorageKey) || 'null');
+    const saved = JSON.parse(localStorage.getItem(side.storageKey) || 'null');
     if (!saved || !Array.isArray(saved.currencies)) return;
-    keptConverterCurrencies = [...new Set(saved.currencies.filter(code => converterKnownCurrencies.has(code) && !converterDefaultCurrencies.includes(code)))];
-    keptConverterCurrencies.forEach(addConverterCurrency);
-    if (converterDefaultCurrencies.includes(saved.to) || keptConverterCurrencies.includes(saved.to)) {
-      $('convertTo').value = saved.to;
-      previousConverterTo = saved.to;
+    side.currencies = [...new Set(saved.currencies.filter(code => converterKnownCurrencies.has(code) && !converterDefaultCurrencies.includes(code)))];
+    side.currencies.forEach(code => addConverterCurrency(side.select, code));
+    const selection = saved[side.label.toLowerCase()];
+    if (converterDefaultCurrencies.includes(selection) || side.currencies.includes(selection)) {
+      side.select.value = side.selection = selection;
     }
   } catch { /* The original converter remains available if saved settings cannot be read. */ }
 }
@@ -10409,13 +10417,16 @@ function clearCurrencyCountryResult() {
 }
 
 function closeCurrencyCountryLookup() {
+  lookupSide = null;
   clearCurrencyCountryResult();
   $('convertCountryPanel').hidden = true;
   $('convertCountry').value = '';
 }
 
-function openCurrencyCountryLookup() {
+function openCurrencyCountryLookup(side) {
   closeCurrencyCountryLookup();
+  lookupSide = side;
+  $('convertCountry').labels[0].textContent = 'Country (' + side.label + ')';
   if (!$('convertCountries').children.length) {
     for (const country of currencyCountries) {
       const option = document.createElement('option');
@@ -10431,7 +10442,7 @@ function confirmConverterCurrency(country, code) {
   $('convertCountryMatches').replaceChildren();
   pendingConverterCurrency = code;
   $('convertCountryStatus').textContent = country.name + ': ' + converterCurrencyLabel(code);
-  $('convertCountryQuestion').textContent = 'Use ' + code + ' once, or save it in your To list?';
+  $('convertCountryQuestion').textContent = 'Use ' + code + ' once, or save it in your ' + lookupSide.label + ' list?';
   $('convertCountryConfirm').hidden = false;
 }
 
@@ -10481,56 +10492,44 @@ function findCurrencyCountry(live = false) {
   }
 }
 
-function finishTemporaryConverterCurrency() {
-  if (!temporaryConverterCurrency) return;
-  const {code, previous} = temporaryConverterCurrency;
-  if ($('convertTo').value === code) {
-    $('convertTo').value = previous;
-    previousConverterTo = previous;
+function finishTemporaryConverterCurrency(side) {
+  const code = side.temporary;
+  if (!code) return;
+  side.select.value = side.selection;
+  if (!side.currencies.includes(code) && !converterDefaultCurrencies.includes(code)) {
+    Array.from(side.select.options).find(option => option.value === code)?.remove();
   }
-  if (!keptConverterCurrencies.includes(code) && !converterDefaultCurrencies.includes(code)) {
-    Array.from($('convertTo').options).find(option => option.value === code)?.remove();
-  }
-  temporaryConverterCurrency = null;
+  side.temporary = null;
 }
 
-function useConverterCurrencyOnce() {
+function applyConverterCurrency(save) {
+  const side = lookupSide;
   const code = pendingConverterCurrency;
-  if (!converterKnownCurrencies.has(code)) return;
-  finishTemporaryConverterCurrency();
-  temporaryConverterCurrency = {code, previous: previousConverterTo};
-  addConverterCurrency(code);
-  $('convertTo').value = code;
-  previousConverterTo = code;
+  if (!side || !converterKnownCurrencies.has(code)) return;
+  if (save) {
+    const currencies = [...new Set([...side.currencies, code])].filter(value => !converterDefaultCurrencies.includes(value));
+    try {
+      storeConverterCurrencies(side, currencies, code);
+    } catch {
+      $('convertCountryStatus').textContent = 'This browser could not save the currency. Allow website storage and try again.';
+      return;
+    }
+    side.currencies = currencies;
+  }
+  finishTemporaryConverterCurrency(side);
+  addConverterCurrency(side.select, code);
+  side.select.value = code;
+  if (save) side.selection = code;
+  else side.temporary = code;
   closeCurrencyCountryLookup();
   updateConverterCurrency();
-  $('convertTo').focus();
+  side.select.focus();
 }
 
-function keepConverterCurrency() {
-  const code = pendingConverterCurrency;
-  if (!converterKnownCurrencies.has(code)) return;
-  const currencies = [...new Set([...keptConverterCurrencies, code])].filter(value => !converterDefaultCurrencies.includes(value));
-  try {
-    localStorage.setItem(converterStorageKey, JSON.stringify({currencies, to: code}));
-  } catch {
-    $('convertCountryStatus').textContent = 'This browser could not save the currency. Allow website storage and try again.';
-    return;
-  }
-  finishTemporaryConverterCurrency();
-  keptConverterCurrencies = currencies;
-  addConverterCurrency(code);
-  $('convertTo').value = code;
-  previousConverterTo = code;
-  closeCurrencyCountryLookup();
-  updateConverterCurrency();
-  $('convertTo').focus();
-}
-
-async function refreshConverterPairRate(from, to, force = false) {
+async function refreshConverterPairRate(from, to) {
   const key = from + '/' + to;
   const current = converterPairRates.get(key);
-  if (current?.state === 'loading' || (!force && current?.state === 'ready' && Date.now() < current.expiresAt)) return;
+  if (current?.state === 'loading' || (current?.state === 'ready' && Date.now() < current.expiresAt)) return;
   const entry = {state: 'loading'};
   converterPairRates.set(key, entry);
   convert();
@@ -10561,17 +10560,21 @@ async function refreshConverterPairRate(from, to, force = false) {
   }
 }
 
+function usesReferenceRates(from, to) {
+  return converterDefaultCurrencies.includes(from) && converterDefaultCurrencies.includes(to);
+}
+
 function showConverterRate(from, to) {
-  if (converterDefaultCurrencies.includes(to)) return showReferenceRate('convertFx', from, to);
+  if (from === to || usesReferenceRates(from, to)) return showReferenceRate('convertFx', from, to);
   const entry = converterPairRates.get(from + '/' + to);
   $('convertFxRetry').hidden = entry?.state !== 'failed';
   $('convertFxStatus').textContent = entry?.state === 'ready'
     ? '1 ' + from + ' = ' + referenceRateFormat.format(entry.rate) + ' ' + to + ' · ' + entry.source + ', ' + referenceDateFormat.format(entry.published)
-    : entry?.state === 'failed' ? 'The exchange rate for ' + to + ' is temporarily unavailable.' : 'Getting the exchange rate…';
+    : entry?.state === 'failed' ? 'The exchange rate from ' + from + ' to ' + to + ' is temporarily unavailable.' : 'Getting the exchange rate…';
   return entry?.state === 'ready' ? entry.rate : null;
 }
 
-restoreConverterCurrencies();
+converterSides.forEach(restoreConverterCurrencies);
 
 async function refreshReferenceRates() {
   if (referenceRateState === 'loading' || (referenceRates && Date.now() < referenceRates.expiresAt)) return;
@@ -10633,10 +10636,9 @@ function updateQuoteCurrency() {
 
 function updateConverterCurrency() {
   const from = $('convertFrom').value, to = $('convertTo').value;
-  if (converterDefaultCurrencies.includes(to)) {
-    if (from !== to) void refreshReferenceRates();
-  } else {
-    void refreshConverterPairRate(from, to);
+  if (from !== to) {
+    if (usesReferenceRates(from, to)) void refreshReferenceRates();
+    else void refreshConverterPairRate(from, to);
   }
   convert();
 }
@@ -11098,23 +11100,23 @@ $('printInternal').addEventListener('click',()=>printSelectedQuote('internal'));
 });
 $('quoteCurrency').addEventListener('change', updateQuoteCurrency);
 ['convertAmount','convertUplift'].forEach(id => $(id).addEventListener('input', convert));
-$('convertFrom').addEventListener('change', updateConverterCurrency);
-$('convertTo').addEventListener('change', () => {
-  if ($('convertTo').value === '__other__') {
-    $('convertTo').value = previousConverterTo;
-    openCurrencyCountryLookup();
-    return;
-  }
-  if (temporaryConverterCurrency && $('convertTo').value !== temporaryConverterCurrency.code) finishTemporaryConverterCurrency();
-  previousConverterTo = $('convertTo').value;
-  closeCurrencyCountryLookup();
-  try {
-    if (!temporaryConverterCurrency && localStorage.getItem(converterStorageKey)) {
-      localStorage.setItem(converterStorageKey, JSON.stringify({currencies: keptConverterCurrencies, to: previousConverterTo}));
+for (const side of converterSides) {
+  side.select.addEventListener('change', () => {
+    const code = side.select.value;
+    if (code === '__other__') {
+      side.select.value = side.temporary || side.selection;
+      openCurrencyCountryLookup(side);
+      return;
     }
-  } catch { /* Conversion still works when browser storage is unavailable. */ }
-  updateConverterCurrency();
-});
+    finishTemporaryConverterCurrency(side);
+    side.select.value = side.selection = code;
+    closeCurrencyCountryLookup();
+    try {
+      if (localStorage.getItem(side.storageKey)) storeConverterCurrencies(side, side.currencies, code);
+    } catch { /* Conversion still works when browser storage is unavailable. */ }
+    updateConverterCurrency();
+  });
+}
 $('convertCountryFind').addEventListener('click', findCurrencyCountry);
 $('convertCountry').addEventListener('input', () => {
   clearCurrencyCountryResult();
@@ -11123,21 +11125,18 @@ $('convertCountry').addEventListener('input', () => {
 $('convertCountry').addEventListener('keydown', event => {
   if (event.key === 'Enter') {event.preventDefault();findCurrencyCountry();}
 });
-$('convertCountryKeep').addEventListener('click', keepConverterCurrency);
-$('convertCountryOnce').addEventListener('click', useConverterCurrencyOnce);
-['convertCountryCancel'].forEach(id => $(id).addEventListener('click', () => {
+$('convertCountryKeep').addEventListener('click', () => applyConverterCurrency(true));
+$('convertCountryOnce').addEventListener('click', () => applyConverterCurrency(false));
+$('convertCountryCancel').addEventListener('click', () => {
+  const side = lookupSide;
   closeCurrencyCountryLookup();
-  $('convertTo').focus();
-}));
+  side?.select.focus();
+});
 document.getElementById('wscCurrencyDialog').addEventListener('close', () => {
   closeCurrencyCountryLookup();
-  finishTemporaryConverterCurrency();
+  converterSides.forEach(finishTemporaryConverterCurrency);
 });
-$('convertFxRetry').addEventListener('click', () => {
-  const from = $('convertFrom').value, to = $('convertTo').value;
-  if (converterDefaultCurrencies.includes(to)) void refreshReferenceRates();
-  else void refreshConverterPairRate(from, to, true);
-});
+$('convertFxRetry').addEventListener('click', updateConverterCurrency);
 $('quoteFxRetry').addEventListener('click', refreshReferenceRates);
 document.getElementById('wscCurrencyFab').addEventListener('click', updateConverterCurrency);
 document.querySelectorAll('input[name="wscPostageSource"]').forEach(el=>el.addEventListener('change',update));
