@@ -167,9 +167,13 @@
 }
 #updateStatus:not([hidden]) { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; }
 #updateStatus button { width: auto; min-height: 44px; margin: 0; padding: 8px 16px; }
+.stock-take-reminder {display:flex;align-items:center;justify-content:center;gap:8px;width:min(100%,760px);margin:20px auto 40px;}
+#stockTakeReminderDone {width:auto;margin:0;padding:7px 12px;}
+#stockTakeReminderDone[hidden] {display:none;}
 #quarterlyStockTakeAlert {
+    flex:1;
     max-width: 700px;
-    margin: 20px auto 40px auto;
+    margin: 0;
     padding: 14px 18px;
     border-radius: 8px;
     text-align: center;
@@ -674,7 +678,7 @@ input[type="reset"]:disabled,
     <button type="button" id="wscUpdateButton">Update now</button>
   </div>
 
-   <div id="quarterlyStockTakeAlert" class="upToDate">✓ Stock Take up to date</div>
+   <div class="stock-take-reminder"><div id="quarterlyStockTakeAlert" role="status">Checking Stock Take status…</div><button id="stockTakeReminderDone" type="button" hidden>Done</button></div>
 
 <div class="count-type-selector" style="display:none;">
   <label>
@@ -1918,7 +1922,7 @@ function validateTradeShowFields() {
   
 <script>
 // Keep version.txt in sync with this version so installed apps can pick up releases.
-const WSC_VERSION = "1.3.10";
+const WSC_VERSION = "1.3.11";
 let scanner = null;
 let lookupInProgress = false;
 const productCache = new Map();
@@ -4516,55 +4520,68 @@ function thirdFriday(year, monthIndex) {
   return date;
 }
 
-async function updateQuarterlyStockTakeAlert() {
-  // The function name is retained because existing page startup code calls it.
-  const alertBox = document.getElementById("quarterlyStockTakeAlert");
-  if (!alertBox) return;
-  const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const currentYear = today.getFullYear();
-  const currentMonth = today.getMonth();
-  const monthNames = ["January", "February", "March", "April", "May", "June",
-    "July", "August", "September", "October", "November", "December"];
-  const currentDeadline = lastFriday(currentYear, currentMonth);
-  const warningStart = new Date(currentDeadline);
-  warningStart.setDate(warningStart.getDate() - 14);
+function stockTakeReminderState(stockTakes, acknowledged, today) {
+  const year = today.getFullYear(), month = today.getMonth();
+  const deadline = lastFriday(year, month);
+  const warning = new Date(deadline);
+  warning.setDate(warning.getDate() - 14);
+  const key = (y, m) => y + "-" + String(m + 1).padStart(2, "0");
+  const months = Array.from({length:12}, (_, i) => new Date(2000, i, 1).toLocaleString("en-GB", {month:"long"}).toLowerCase());
+  let latest = acknowledged || "";
+  for (const st of stockTakes) {
+    if (String(st.status).trim().toLowerCase() !== "closed" || !st.finishedAt) continue;
+    const finished = new Date(st.finishedAt);
+    const period = months.indexOf(String(st.stockTakePeriod).trim().toLowerCase());
+    if (period < 0 || !Number.isFinite(finished.getTime())) continue;
+    const completed = key(finished.getFullYear() - Number(period > finished.getMonth()), period);
+    if (completed > latest) latest = completed;
+  }
+  const prior = new Date(year, month - 1, 1);
+  const priorKey = key(prior.getFullYear(), prior.getMonth());
+  const currentKey = key(year, month);
+  if (latest < priorKey || (latest < currentKey && today > deadline)) {
+    const due = today > deadline ? deadline : prior;
+    return {kind:"overdue", period:key(due.getFullYear(), due.getMonth()), text:"⚠️ " + due.toLocaleString("en-GB", {month:"long", year:"numeric"}) + " Stock Take is OVERDUE"};
+  }
+  if (latest < currentKey && today >= warning) {
+    return {kind:"warning", period:currentKey, text:"⚠️ " + deadline.toLocaleString("en-GB", {month:"long"}) + " Stock Take is due on " + deadline.toLocaleDateString("en-GB")};
+  }
+  return {kind:"upToDate", text:"✓ Stock Take up to date"};
+}
+
+let stockTakeAlertRequest = 0;
+async function updateQuarterlyStockTakeAlert(acknowledge = "") {
+  const request = ++stockTakeAlertRequest;
+  const box = document.getElementById("quarterlyStockTakeAlert");
+  const done = document.getElementById("stockTakeReminderDone");
+  const email = () => String(window.getCurrentStaffEmail?.() || "").trim().toLowerCase();
+  const owner = () => email() === "tmerry@sensafe.com" && window.wscHasUnlockedSession?.();
+  const staff = email();
+  done.hidden = true;
+  box.className = "";
+  box.textContent = acknowledge ? "Saving acknowledgement…" : "Checking Stock Take status…";
   try {
+    if (acknowledge && !owner()) throw new Error("Sign in to acknowledge this reminder.");
     const idToken = await window.getCurrentStaffToken();
+    const payload = {action:"listClosedStockTakes", idToken};
+    if (acknowledge) payload.acknowledgeStockTakeMonth = acknowledge;
     const response = await fetch("https://warehouse-stock-reports.tmerry.workers.dev", {
-      method: "POST", headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({action: "listClosedStockTakes", idToken})
+      method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(payload)
     });
-    if (!response.ok) throw new Error("Unable to check Stock Take status");
     const result = await response.json();
-    if (!result.success || !Array.isArray(result.stockTakes)) {
-      throw new Error(result.error || "Unable to check Stock Takes");
-    }
-    const completedFor = (year, month) => result.stockTakes.some(st => {
-      if (String(st.status || "").trim().toLowerCase() !== "closed" ||
-          String(st.stockTakePeriod || "").trim().toLowerCase() !== monthNames[month].toLowerCase()) return false;
-      const finished = new Date(st.finishedAt);
-      return !Number.isNaN(finished.getTime()) &&
-        finished.getFullYear() === year && finished.getMonth() === month;
-    });
-    let cls = "upToDate";
-    let message = "✓ Stock Take up to date";
-    // Show reminders for the current month only; historical gaps remain in reports.
-    if (!completedFor(currentYear, currentMonth) && today > currentDeadline) {
-      cls = "overdue";
-      message = `⚠️ ${monthNames[currentMonth]} Stock Take is OVERDUE`;
-    } else if (!completedFor(currentYear, currentMonth) && today >= warningStart) {
-      cls = "warning";
-      message = `⚠️ ${monthNames[currentMonth]} Stock Take is due on ${currentDeadline.toLocaleDateString("en-GB")}`;
-    }
-    alertBox.className = cls;
-    alertBox.style.display = "block";
-    alertBox.textContent = message;
-  } catch (error) {
-    console.error("Monthly Stock Take alert error:", error);
-    alertBox.className = "warning";
-    alertBox.textContent = "⚠️ Unable to verify Stock Take status";
-    alertBox.style.display = "block";
+    if (!response.ok || !result.success || !Array.isArray(result.stockTakes)) throw new Error("Status unavailable");
+    if (request !== stockTakeAlertRequest || email() !== staff) return;
+    if (acknowledge && !(result.acknowledgedMonth >= acknowledge)) throw new Error("Acknowledgement unconfirmed");
+    const now = new Date();
+    const state = stockTakeReminderState(result.stockTakes, result.acknowledgedMonth, new Date(now.getFullYear(), now.getMonth(), now.getDate()));
+    box.className = state.kind;
+    box.textContent = state.text;
+    done.hidden = !(owner() && state.period && typeof result.acknowledgedMonth === "string");
+    done.onclick = () => { if (owner() && state.period) void updateQuarterlyStockTakeAlert(state.period); };
+  } catch {
+    if (request !== stockTakeAlertRequest || email() !== staff) return;
+    box.className = "warning";
+    box.textContent = acknowledge ? "⚠️ Could not confirm the reset. Reopen Home to check." : "⚠️ Unable to verify Stock Take status";
   }
 }
 
