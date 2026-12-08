@@ -26,8 +26,8 @@
   <script src="./wsc-buttons.js?v=1.0.5" defer></script>
   <script src="./wsc-pdf-access.js?v=1" defer></script>
   <script src="./wsc-pdf-admin.js?v=1" defer></script>
-  <script src="./wsc-exceptions.js?v=2" defer></script>
-  <script src="./wsc-due-date.js?v=1" defer></script>
+  <script src="./wsc-exceptions.js?v=3" defer></script>
+  <script src="./wsc-due-date.js?v=2" defer></script>
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#163e6e">
   <link rel="icon" type="image/png" sizes="192x192" href="wsc-icon-192.png">
@@ -799,10 +799,10 @@ input[type="reset"]:disabled,
       <button id="wscBackOrdersButton" class="wsc-module-main" data-wsc-favourite="back-orders" data-wsc-area="BACK_ORDERS" type="button" onclick="wscOpenBackOrders()">📦 Back Orders</button>
     </div>
     <div class="wsc-module-header wsc-manager-action" hidden>
-      <button id="wscExceptionsButton" class="wsc-module-main" data-wsc-favourite="exceptions" data-wsc-area="OFFICE_MANAGER" type="button" onclick="wscOpenExceptions()">Exceptions</button>
+      <button id="wscExceptionsButton" class="wsc-module-main" data-wsc-favourite="exceptions" data-wsc-area="EXCEPTIONS" type="button" onclick="wscOpenExceptions()">Exceptions</button>
     </div>
     <div class="wsc-module-header wsc-manager-action" hidden>
-      <button id="wscDueDateButton" class="wsc-module-main" data-wsc-favourite="due-date" data-wsc-area="OFFICE_MANAGER" type="button" onclick="wscOpenDueDate()">Due Date</button>
+      <button id="wscDueDateButton" class="wsc-module-main" data-wsc-favourite="due-date" data-wsc-area="DUE_DATE" type="button" onclick="wscOpenDueDate()">Due Date</button>
     </div>
   </section>
   <section id="wscDueDateScreen" data-wsc-home-view="due-date" aria-labelledby="wscDueDateHeading" hidden>
@@ -2029,7 +2029,7 @@ function validateTradeShowFields() {
   
 <script>
 // Keep version.txt in sync with this version so installed apps can pick up releases.
-const WSC_VERSION = "1.3.14";
+const WSC_VERSION = "1.3.15";
 let scanner = null;
 let lookupInProgress = false;
 const productCache = new Map();
@@ -8042,9 +8042,15 @@ if (["ST","SC"].includes(selectedReportType)) {
 window.WSC_ADMIN_URL = "https://warehouse-stock-reports.tmerry.workers.dev";
 let wscAdminData = null;
 let wscPermissions = null;
-const wscLabels = {BATCH_ORDERS:"📋 Batch Orders",BACK_ORDERS:"📦 Back Orders",SHOPIFY_INVOICES:"🧾 Shopify Invoices",POSTAGE_QUOTES:"📮 Postage Quotes",WEEKLY_BOM:"🧩 Weekly BOM",BOM:"🧩 BOM – Bill of Materials",ST:"📦 ST – Stock Take",SC:"📋 SC – Stock Count",TR:"🎪 TR – Trade Show",DL:"🚚 DL – Delivery",DATES:"📅 Check Dates"};
+const wscLabels = {EXCEPTIONS:"Exceptions",DUE_DATE:"Due Date",BATCH_ORDERS:"📋 Batch Orders",BACK_ORDERS:"📦 Back Orders",SHOPIFY_INVOICES:"🧾 Shopify Invoices",POSTAGE_QUOTES:"📮 Postage Quotes",WEEKLY_BOM:"🧩 Weekly BOM",BOM:"🧩 BOM – Bill of Materials",ST:"📦 ST – Stock Take",SC:"📋 SC – Stock Count",TR:"🎪 TR – Trade Show",DL:"🚚 DL – Delivery",DATES:"📅 Check Dates"};
 function wscFunctionAllowed(areas, area) {
-  if (area === 'OFFICE_MANAGER') return areas?.BATCH_ORDERS === true || areas?.BACK_ORDERS === true;
+  const orderAccess = areas?.BATCH_ORDERS === true || areas?.BACK_ORDERS === true;
+  if (area === 'OFFICE_MANAGER') return orderAccess || areas?.EXCEPTIONS === true || areas?.DUE_DATE === true;
+  // Before individual report permissions existed, both reports used Office Manager access.
+  if (area === 'EXCEPTIONS' || area === 'DUE_DATE') {
+    if (areas?.EXCEPTIONS === undefined && areas?.DUE_DATE === undefined) return orderAccess;
+    return areas?.[area] === true;
+  }
   // Older Apps Script deployments return only the original shared permission.
   return (areas?.[area] ?? (area === 'BACK_ORDERS' && areas?.BATCH_ORDERS)) === true;
 }
@@ -8548,8 +8554,11 @@ function wscPaintPermissions(permissions) {
   }
   if (!canUseBackOrders && !document.getElementById('wscBackOrdersScreen').hidden) wscCloseManager('office');
   if (!canUsePost && !document.getElementById('wscPostMenuScreen').hidden) wscCloseManager('post');
-  if (!canUseOffice && !document.getElementById('wscDueDateScreen').hidden) wscCloseManager('office');
-  if (!canUseOffice && !document.getElementById('wscExceptionsScreen').hidden) wscCloseManager('office');
+  if ((!document.getElementById('wscDueDateScreen').hidden && !wscFunctionAllowed(areas, 'DUE_DATE')) ||
+      (!document.getElementById('wscExceptionsScreen').hidden && !wscFunctionAllowed(areas, 'EXCEPTIONS'))) {
+    if (canUseOffice) wscShowHomeView('office', 'wscOfficeManagerHeading');
+    else wscCloseManager('office');
+  }
   if (!canUseOffice && !document.getElementById('wscOfficeManagerScreen').hidden) wscCloseManager('office');
   if (cog) cog.style.display = permissions?.admin === true ? "block" : "none";
   if (!permissions) wscLiveQBUI.statuses.clear();
@@ -8670,8 +8679,8 @@ function wscSwitchRow(label,enabled,onChange,disabled=false){
 function wscRenderAdminStaff(){
   const box=document.getElementById("wscStaffToggles"),email=document.getElementById("wscStaffSelect").value;
   box.replaceChildren();const member=wscAdminData?.staff.find(s=>s.email===email);if(!member)return;
-  for (const area of ["ST","SC","TR","DL","DATES","WEEKLY_BOM","POSTAGE_QUOTES","SHOPIFY_INVOICES","BATCH_ORDERS","BACK_ORDERS"]) {
-    const pending = area === 'BACK_ORDERS' && typeof member.functions.BACK_ORDERS !== 'boolean';
+  for (const area of ["ST","SC","TR","DL","DATES","WEEKLY_BOM","POSTAGE_QUOTES","SHOPIFY_INVOICES","BATCH_ORDERS","BACK_ORDERS","EXCEPTIONS","DUE_DATE"]) {
+    const pending = ['BACK_ORDERS', 'EXCEPTIONS', 'DUE_DATE'].includes(area) && typeof member.functions[area] !== 'boolean';
     const row = wscSwitchRow(wscLabels[area], wscFunctionAllowed(member.functions, area), input => wscSaveSwitch(input, 'STAFF', area, email), pending);
     if (pending) row.firstElementChild.textContent += ' (requires the Apps Script update)';
     box.append(row);
