@@ -1,12 +1,26 @@
 (() => {
-  const screen = document.getElementById('wscExceptionsScreen');
-  const status = document.getElementById('wscExceptionsStatus');
-  const table = document.getElementById('wscExceptionsTable');
-  const rows = document.getElementById('wscExceptionsRows');
-  const refresh = document.getElementById('wscExceptionsRefresh');
-  const pending = new Set();
+  const el = suffix => document.getElementById('wscExceptions' + suffix);
+  const screen = el('Screen');
+  const rows = el('Rows');
+  const status = el('Status');
+  const filters = el('Filters');
+  const mode = el('Mode');
+  const from = el('From');
+  const to = el('To');
+  const method = el('Method');
+  const selectAll = el('SelectAll');
+  const confirm = el('Confirm');
+  const refresh = el('Refresh');
+  const dialog = el('Dialog');
+  const selected = new Set();
+  let records = [];
+  let matching = [];
+  let asOf = '';
   let generation = 0;
   let owner = '';
+  let busy = false;
+  let pendingWrite;
+  let proposal;
 
   function currentStaff() {
     return String(window.getCurrentStaffEmail?.() || '').trim().toLowerCase();
@@ -17,93 +31,190 @@
       window.wscHasUnlockedSession?.() && wscFunctionAllowed(wscPermissions?.functions, 'OFFICE_MANAGER');
   }
 
-  function active(run) {
+  function active(run = generation) {
     return run === generation && !screen.hidden && allowed(owner);
   }
 
-  async function request(operation, id) {
-    const data = await wscAdminRequest('getWSCPermissions', {
-      shippingExceptionsRequest: id === undefined ? {operation} : {operation, id}
-    }, 30000);
+  async function request(shippingExceptionsRequest) {
+    const data = await wscAdminRequest('getWSCPermissions', {shippingExceptionsRequest}, 45000);
     if (!data.shippingExceptions) throw new Error('Shipping exceptions are unavailable. Please refresh and try again.');
     return data.shippingExceptions;
   }
 
-  function showCount() {
-    const count = rows.rows.length;
-    table.hidden = count === 0;
-    status.textContent = count === 0 ? 'No exceptions to verify.' :
-      count + (count === 1 ? ' exception to verify.' : ' exceptions to verify.');
+  function shipName(value) {
+    return value.trim().replace(/\s+/g, ' ');
   }
 
-  async function verify(row, checkbox, item) {
-    const run = generation;
-    if (!active(run) || !checkbox.checked) return;
-    checkbox.disabled = true;
-    refresh.disabled = true;
-    status.textContent = 'Verifying invoice ' + item.invoiceNumber + '…';
-    const save = request('verify', item.id);
-    pending.add(save);
-    try {
-      const result = await save;
-      if (!active(run)) return;
-      if (result.verified !== true || result.id !== item.id) throw new Error('Verification was not confirmed.');
-      const next = row.nextElementSibling || row.previousElementSibling;
-      row.remove();
-      showCount();
-      if (document.activeElement === document.body) (next?.querySelector('input') || refresh).focus();
-    } catch (error) {
-      if (!active(run)) return;
-      checkbox.checked = false;
-      checkbox.disabled = false;
-      status.textContent = 'Could not confirm invoice ' + item.invoiceNumber + '. ' + error.message;
-    } finally {
-      pending.delete(save);
-      if (active(run)) refresh.disabled = pending.size > 0;
+  function shipKey(value) {
+    const name = shipName(value);
+    return name ? 'via:' + name.toLocaleLowerCase('en-GB') : 'none';
+  }
+
+  function setMethods(options) {
+    const previous = method.value;
+    const names = new Map();
+    for (const raw of [...options, ...records.map(item => item.shipVia)]) {
+      const name = shipName(raw);
+      if (name && !names.has(shipKey(name))) names.set(shipKey(name), name);
+    }
+    method.replaceChildren(new Option('All shipping methods', ''), new Option('No Ship Via recorded', 'none'));
+    Array.from(names).sort((a, b) => a[1].localeCompare(b[1], 'en-GB', {numeric:true, sensitivity:'base'}))
+      .forEach(([key, name]) => method.add(new Option(name, key)));
+    if (previous === 'none' || names.has(previous)) method.value = previous;
+  }
+
+  function matches(item) {
+    if (mode.value === 'ship') return !method.value || method.value === shipKey(item.shipVia);
+    if (mode.value === 'date') return (!from.value || item.date >= from.value) && (!to.value || item.date <= to.value);
+    return true;
+  }
+
+  function updateControls() {
+    selectAll.checked = !!matching.length && selected.size === matching.length;
+    selectAll.indeterminate = selected.size > 0 && selected.size < matching.length;
+    selectAll.disabled = busy || !matching.length;
+    filters.disabled = busy || !asOf;
+    confirm.disabled = busy || !selected.size;
+    refresh.disabled = busy;
+  }
+
+  function showCount() {
+    if (mode.value === 'date' && from.value && to.value && from.value > to.value) {
+      status.textContent = 'Choose an end date on or after the start date.';
+    } else if (!records.length) {
+      status.textContent = 'No exceptions to verify.';
+    } else {
+      status.textContent = matching.length + ' of ' + records.length + ' exceptions shown. ' + selected.size + ' selected.';
     }
   }
 
   function createRow(item) {
     const row = document.createElement('tr');
     const date = item.date.replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$3/$2/$1');
-    for (const value of [item.invoiceNumber, date, item.missing]) row.insertCell().textContent = value;
+    for (const value of [item.invoiceNumber, date, shipName(item.shipVia) || '—', item.missing]) row.insertCell().textContent = value;
     const label = document.createElement('label');
-    const checkbox = document.createElement('input');
-    checkbox.type = 'checkbox';
-    checkbox.setAttribute('aria-label', 'Verify invoice ' + item.invoiceNumber + ', ' + date);
-    checkbox.addEventListener('change', () => { void verify(row, checkbox, item); });
-    label.append(checkbox);
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.value = item.id;
+    box.checked = selected.has(item.id);
+    box.disabled = busy;
+    box.setAttribute('aria-label', 'Select invoice ' + item.invoiceNumber + ', ' + date + ' for verification');
+    label.append(box);
     row.insertCell().append(label);
     return row;
   }
 
+  function render() {
+    el('Dates').hidden = mode.value !== 'date';
+    el('Methods').hidden = mode.value !== 'ship';
+    matching = records.filter(matches);
+    const visible = new Set(matching.map(item => item.id));
+    for (const id of selected) if (!visible.has(id)) selected.delete(id);
+    rows.replaceChildren(...matching.map(createRow));
+    el('Table').hidden = matching.length === 0;
+    updateControls();
+    showCount();
+  }
+
+  rows.addEventListener('change', event => {
+    if (busy || dialog.open || !active() || !event.target.matches('input[type=checkbox]')) return;
+    const box = event.target;
+    if (box.checked) selected.add(box.value);
+    else selected.delete(box.value);
+    updateControls();
+    showCount();
+  });
+
+  selectAll.addEventListener('change', () => {
+    if (busy || dialog.open || !active()) return;
+    selected.clear();
+    if (selectAll.checked) matching.forEach(item => selected.add(item.id));
+    render();
+  });
+
+  filters.addEventListener('change', () => {
+    if (!busy && !dialog.open && active()) render();
+  });
+
   async function load() {
-    if (screen.hidden || !allowed(owner)) return;
+    if (!active() || busy) return;
     const run = ++generation;
-    rows.replaceChildren();
-    table.hidden = true;
-    refresh.disabled = true;
+    busy = true;
+    asOf = '';
+    records = [];
+    selected.clear();
+    render();
     status.textContent = 'Loading exceptions…';
     try {
-      // A staff member can leave and reopen the list while a verification is saving.
-      await Promise.allSettled([...pending]);
+      // Leaving and reopening the view must wait for an already submitted verification.
+      if (pendingWrite) await pendingWrite.catch(() => {});
       if (!active(run)) return;
-      const result = await request('list');
+      const data = await request({operation:'list'});
       if (!active(run)) return;
-      if (!Array.isArray(result.rows)) throw new Error('The shipping exception list could not be read.');
-      const fragment = document.createDocumentFragment();
-      for (const item of result.rows) {
-        if (!item.id || !item.invoiceNumber || !item.date || !item.missing) throw new Error('A shipping exception is incomplete.');
-        fragment.append(createRow(item));
+      if (!Array.isArray(data.rows) || !Array.isArray(data.shipViaOptions) ||
+          !data.shipViaOptions.every(name => typeof name === 'string') || !data.asOf) {
+        throw new Error('The shipping exception list could not be read.');
       }
-      rows.replaceChildren(fragment);
-      showCount();
+      const ids = new Set();
+      for (const item of data.rows) {
+        if (!item?.id || ids.has(item.id) || !item.invoiceNumber || !item.missing ||
+            !/^\d{4}-\d{2}-\d{2}$/.test(item.date) || typeof item.shipVia !== 'string') {
+          throw new Error('The shipping exception list contains an incomplete or duplicate record.');
+        }
+        ids.add(item.id);
+      }
+      records = data.rows;
+      asOf = data.asOf;
+      setMethods(data.shipViaOptions);
+      busy = false;
+      render();
     } catch (error) {
       if (active(run)) status.textContent = error.message;
     } finally {
-      if (active(run)) refresh.disabled = false;
+      if (active(run)) { busy = false; updateControls(); }
     }
   }
+
+  confirm.addEventListener('click', () => {
+    if (busy || dialog.open || !active() || !selected.size) return;
+    proposal = {run:generation, ids:[...selected], expectedAsOf:asOf};
+    el('Prompt').textContent = selected.size === 1 ? 'Are you sure you want to verify this 1 exception?' :
+      'Are you sure you want to verify these ' + selected.size + ' exceptions?';
+    dialog.showModal();
+  });
+  el('Cancel').addEventListener('click', () => dialog.close());
+  dialog.addEventListener('close', () => { if (!dialog.open) proposal = null; });
+
+  el('Verify').addEventListener('click', async () => {
+    if (!proposal || !dialog.open || busy || !active(proposal.run)) return;
+    const {run, ids, expectedAsOf} = proposal;
+    proposal = null;
+    busy = true;
+    dialog.close();
+    render();
+    status.textContent = 'Saving verification…';
+    const write = request({operation:'verifyMany', ids, expectedAsOf});
+    pendingWrite = write;
+    try {
+      const result = await write;
+      if (!active(run)) return;
+      const acknowledged = new Set(Array.isArray(result.ids) ? result.ids : []);
+      if (result.verified !== true || acknowledged.size !== ids.length || !ids.every(id => acknowledged.has(id))) {
+        throw new Error('The server did not confirm every selected invoice.');
+      }
+      records = records.filter(item => !acknowledged.has(item.id));
+      selected.clear();
+      busy = false;
+      render();
+    } catch (error) {
+      if (!active(run)) return;
+      busy = false;
+      render();
+      status.textContent = /refresh/i.test(error.message) ? error.message : error.message + ' Refresh to check the current list.';
+    } finally {
+      if (pendingWrite === write) pendingWrite = null;
+    }
+  });
 
   refresh.addEventListener('click', load);
   window.wscOpenExceptions = () => {
@@ -116,8 +227,15 @@
   window.wscClearExceptions = () => {
     ++generation;
     owner = '';
-    rows.replaceChildren();
-    table.hidden = true;
+    proposal = null;
+    if (dialog.open) dialog.close();
+    busy = false;
+    asOf = '';
+    records = [];
+    selected.clear();
+    mode.value = from.value = to.value = '';
+    method.replaceChildren();
+    render();
     status.textContent = '';
   };
 })();
