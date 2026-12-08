@@ -31,7 +31,7 @@
 
   function allowed(email) {
     return email && email === staffEmail() && email === wscPermissionEmail &&
-      window.wscHasUnlockedSession?.() && wscFunctionAllowed(wscPermissions?.functions, 'OFFICE_MANAGER');
+      window.wscHasUnlockedSession?.() && wscFunctionAllowed(wscPermissions?.functions, 'DUE_DATE');
   }
 
   function active(run = generation) {
