@@ -26,6 +26,7 @@
   <script src="./wsc-buttons.js?v=1.0.5" defer></script>
   <script src="./wsc-pdf-access.js?v=1" defer></script>
   <script src="./wsc-pdf-admin.js?v=1" defer></script>
+  <script src="./wsc-exceptions.js?v=1" defer></script>
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#163e6e">
   <link rel="icon" type="image/png" sizes="192x192" href="wsc-icon-192.png">
@@ -70,6 +71,19 @@
 .wsc-attention > .wsc-favourite-toggle[aria-pressed="true"] { -webkit-text-stroke:1px #443500; }
 .wsc-module-header > .wsc-favourite-toggle:focus-visible { outline:2px solid currentColor; outline-offset:-4px; }
 #wscFavourites { margin-top:20px; }
+#wscExceptionsScreen { color:#213146; }
+.wsc-exceptions-tools { display:flex; align-items:center; justify-content:space-between; gap:12px; font-weight:bold; }
+#wscExceptionsRefresh { width:auto; margin:0; padding:8px 16px; }
+#wscExceptionsStatus { min-height:1.2em; }
+#wscExceptionsTable { overflow-x:auto; border:1px solid #d4dde6; border-radius:8px; background:#fff; }
+#wscExceptionsTable table { width:100%; border-collapse:collapse; margin:0; font-size:clamp(13px,2vw,16px); }
+#wscExceptionsTable th, #wscExceptionsTable td { padding:8px clamp(4px,1.3vw,14px); text-align:left; border-bottom:1px solid #d4dde6; }
+#wscExceptionsTable th { background:#294b70; color:#fff; }
+#wscExceptionsTable :is(th,td):last-child { text-align:center; }
+#wscExceptionsTable td:nth-child(2) { white-space:nowrap; }
+#wscExceptionsTable tr:last-child td { border-bottom:0; }
+#wscExceptionsTable input { width:22px; height:22px; margin:0; vertical-align:middle; accent-color:#294b70; }
+#wscExceptionsTable label { display:inline-grid; place-items:center; min-width:40px; min-height:40px; cursor:pointer; }
 #wscFavouritesHeading { font-size:18px; margin:0 0 8px; }
 .wsc-home-report-card { position:relative; padding:12px; margin:8px 0; border:1px solid #c7ced6; border-radius:8px; color:#172b4d; }
 .wsc-home-report-card.wsc-home-own { background:#fff2a8; border-color:#d9b536; }
@@ -764,6 +778,25 @@ input[type="reset"]:disabled,
     </div>
     <div class="wsc-module-header wsc-manager-action" hidden>
       <button id="wscBackOrdersButton" class="wsc-module-main" data-wsc-favourite="back-orders" data-wsc-area="BACK_ORDERS" type="button" onclick="wscOpenBackOrders()">📦 Back Orders</button>
+    </div>
+    <div class="wsc-module-header wsc-manager-action" hidden>
+      <button id="wscExceptionsButton" class="wsc-module-main" data-wsc-favourite="exceptions" data-wsc-area="OFFICE_MANAGER" type="button" onclick="wscOpenExceptions()">Exceptions</button>
+    </div>
+  </section>
+  <section id="wscExceptionsScreen" data-wsc-home-view="exceptions" aria-labelledby="wscExceptionsHeading" hidden>
+    <button data-wsc-back type="button" onclick="wscShowHomeView('office', 'wscExceptionsButton')">← Office Manager</button>
+    <h2 id="wscExceptionsHeading" tabindex="-1">Exceptions</h2>
+    <div class="wsc-exceptions-tools">
+      <span>Missing shipping details</span>
+      <button id="wscExceptionsRefresh" type="button">Refresh</button>
+    </div>
+    <p>Tick Verified to remove an invoice from this list, including future scans.</p>
+    <p id="wscExceptionsStatus" role="status" aria-live="polite"></p>
+    <div id="wscExceptionsTable" hidden>
+      <table aria-label="Shipping exceptions">
+        <thead><tr><th scope="col">Invoice Number</th><th scope="col">Date</th><th scope="col">Missing</th><th scope="col">Verified</th></tr></thead>
+        <tbody id="wscExceptionsRows"></tbody>
+      </table>
     </div>
   </section>
   <section id="wscStockToolsScreen" data-wsc-home-view="stock-manager" aria-labelledby="wscStockToolsHeading" hidden>
@@ -1922,7 +1955,7 @@ function validateTradeShowFields() {
   
 <script>
 // Keep version.txt in sync with this version so installed apps can pick up releases.
-const WSC_VERSION = "1.3.11";
+const WSC_VERSION = "1.3.12";
 let scanner = null;
 let lookupInProgress = false;
 const productCache = new Map();
@@ -5692,7 +5725,7 @@ const wscManagerMenus = {
 
 const wscHomePageNames = {
   home:'Home', stock:'Stock Management', 'stock-manager':'Stock Manager', office:'Office Manager', post:'Post Manager',
-  postage:'Postage Quotes', shopify:'Shopify Invoices', batch:'Batch Orders', 'back-orders':'Back Orders'
+  postage:'Postage Quotes', shopify:'Shopify Invoices', batch:'Batch Orders', 'back-orders':'Back Orders', exceptions:'Exceptions'
 };
 function wscShowHomeView(view = 'home', focusId) {
   const welcome = document.getElementById('welcomeScreen');
@@ -5701,6 +5734,7 @@ function wscShowHomeView(view = 'home', focusId) {
   if (view !== 'shopify' && !document.getElementById('wscShopifyInvoiceScreen').hidden) {
     window.wscClearShopifyInvoices?.();
   }
+  if (view !== 'exceptions' && !document.getElementById('wscExceptionsScreen').hidden) window.wscClearExceptions?.();
   if (view !== 'postage') window.wscStopPostagePermissionChecks?.();
   if (view !== 'batch') window.wscHideBatchOrders?.();
   if (view !== 'back-orders' && !document.getElementById('wscBackOrdersScreen').hidden) {
@@ -7935,6 +7969,7 @@ let wscAdminData = null;
 let wscPermissions = null;
 const wscLabels = {BATCH_ORDERS:"📋 Batch Orders",BACK_ORDERS:"📦 Back Orders",SHOPIFY_INVOICES:"🧾 Shopify Invoices",POSTAGE_QUOTES:"📮 Postage Quotes",WEEKLY_BOM:"🧩 Weekly BOM",BOM:"🧩 BOM – Bill of Materials",ST:"📦 ST – Stock Take",SC:"📋 SC – Stock Count",TR:"🎪 TR – Trade Show",DL:"🚚 DL – Delivery",DATES:"📅 Check Dates"};
 function wscFunctionAllowed(areas, area) {
+  if (area === 'OFFICE_MANAGER') return areas?.BATCH_ORDERS === true || areas?.BACK_ORDERS === true;
   // Older Apps Script deployments return only the original shared permission.
   return (areas?.[area] ?? (area === 'BACK_ORDERS' && areas?.BATCH_ORDERS)) === true;
 }
@@ -8419,7 +8454,7 @@ function wscPaintPermissions(permissions) {
   const canUsePost = areas.POSTAGE_QUOTES === true || areas.SHOPIFY_INVOICES === true;
   const canUseBatchOrders = wscFunctionAllowed(areas, 'BATCH_ORDERS');
   const canUseBackOrders = wscFunctionAllowed(areas, 'BACK_ORDERS');
-  const canUseOffice = canUseBatchOrders || canUseBackOrders;
+  const canUseOffice = wscFunctionAllowed(areas, 'OFFICE_MANAGER');
   document.getElementById('wscPostButton').hidden = !canUsePost;
   document.getElementById('wscOfficeManagerButton').hidden = !canUseOffice;
   const invoice=document.getElementById('wscShopifyInvoiceScreen');
@@ -8438,6 +8473,7 @@ function wscPaintPermissions(permissions) {
   }
   if (!canUseBackOrders && !document.getElementById('wscBackOrdersScreen').hidden) wscCloseManager('office');
   if (!canUsePost && !document.getElementById('wscPostMenuScreen').hidden) wscCloseManager('post');
+  if (!canUseOffice && !document.getElementById('wscExceptionsScreen').hidden) wscCloseManager('office');
   if (!canUseOffice && !document.getElementById('wscOfficeManagerScreen').hidden) wscCloseManager('office');
   if (cog) cog.style.display = permissions?.admin === true ? "block" : "none";
   if (!permissions) wscLiveQBUI.statuses.clear();
@@ -8885,6 +8921,7 @@ function wscLockForInactivity() {
   if(wscIdleDialog || !auth.currentUser || !sessionStorage.getItem(PIN_SESSION_KEY))return;
   window.wscPdfAdminDismiss?.();
   window.wscCloseQuickCheck?.();
+  if (!document.getElementById('wscExceptionsScreen').hidden) wscShowHomeView('office');
   const refreshAllowed=wscIdleSafeToRefresh();
   window.wscCloseMailbox?.();
   sessionStorage.removeItem(PIN_SESSION_KEY);
