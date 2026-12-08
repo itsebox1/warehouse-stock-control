@@ -27,6 +27,7 @@
   <script src="./wsc-pdf-access.js?v=1" defer></script>
   <script src="./wsc-pdf-admin.js?v=1" defer></script>
   <script src="./wsc-exceptions.js?v=2" defer></script>
+  <script src="./wsc-due-date.js?v=1" defer></script>
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#163e6e">
   <link rel="icon" type="image/png" sizes="192x192" href="wsc-icon-192.png">
@@ -71,33 +72,37 @@
 .wsc-attention > .wsc-favourite-toggle[aria-pressed="true"] { -webkit-text-stroke:1px #443500; }
 .wsc-module-header > .wsc-favourite-toggle:focus-visible { outline:2px solid currentColor; outline-offset:-4px; }
 #wscFavourites { margin-top:20px; }
-#wscExceptionsScreen { color:#213146; }
+:is(#wscExceptionsScreen,#wscDueDateScreen) { color:#213146; }
 .wsc-exceptions-tools { display:flex; align-items:center; justify-content:space-between; gap:12px; font-weight:bold; }
-#wscExceptionsScreen .wsc-exception-actions { display:flex; flex-wrap:wrap; gap:8px; }
-#wscExceptionsScreen .wsc-exception-actions button { width:auto; margin:0; padding:8px 14px; }
-#wscExceptionsFilters { padding:0; margin:12px 0; border:0; }
-#wscExceptionsFilters, #wscExceptionsDates { display:flex; flex-wrap:wrap; align-items:end; gap:8px 16px; }
-#wscExceptionsFilters label { display:grid; gap:4px; font-weight:bold; max-width:100%; }
-#wscExceptionsFilters select, #wscExceptionsFilters input { width:auto; min-height:38px; padding:6px; }
-#wscExceptionsScreen [hidden] { display:none !important; }
+:is(#wscExceptionsScreen,#wscDueDateScreen) .wsc-exception-actions { display:flex; flex-wrap:wrap; gap:8px; }
+:is(#wscExceptionsScreen,#wscDueDateScreen) .wsc-exception-actions button { width:auto; margin:0; padding:8px 14px; }
+:is(#wscExceptionsFilters,#wscDueDateFilters) { padding:0; margin:12px 0; border:0; }
+:is(#wscExceptionsFilters,#wscDueDateFilters), #wscExceptionsDates { display:flex; flex-wrap:wrap; align-items:end; gap:8px 16px; }
+:is(#wscExceptionsFilters,#wscDueDateFilters) label { display:grid; gap:4px; font-weight:bold; max-width:100%; }
+:is(#wscExceptionsFilters,#wscDueDateFilters) select, :is(#wscExceptionsFilters,#wscDueDateFilters) input { width:auto; min-height:38px; padding:6px; }
+:is(#wscExceptionsScreen,#wscDueDateScreen) [hidden] { display:none !important; }
 #wscExceptionsDialog { max-width:min(30rem,85vw); border:1px solid #bccad6; border-radius:10px; color:#213146; }
 #wscExceptionsDialog::backdrop { background:rgba(0,0,0,.55); }
 #wscExceptionsTable th label { gap:6px; grid-auto-flow:column; }
 @media(max-width:560px) {
   .wsc-exceptions-tools { flex-wrap:wrap; }
-  #wscExceptionsTable th, #wscExceptionsTable td { overflow-wrap:anywhere; }
+  :is(#wscExceptionsTable,#wscDueDateTable) th, :is(#wscExceptionsTable,#wscDueDateTable) td { overflow-wrap:anywhere; }
   #wscExceptionsTable th label { grid-auto-flow:row; gap:2px; }
 }
-#wscExceptionsStatus { min-height:1.2em; }
-#wscExceptionsTable { overflow-x:auto; border:1px solid #d4dde6; border-radius:8px; background:#fff; }
-#wscExceptionsTable table { width:100%; border-collapse:collapse; margin:0; font-size:clamp(13px,2vw,16px); }
-#wscExceptionsTable th, #wscExceptionsTable td { padding:8px clamp(4px,1.3vw,14px); text-align:left; border-bottom:1px solid #d4dde6; }
-#wscExceptionsTable th { background:#294b70; color:#fff; }
+:is(#wscExceptionsStatus,#wscDueDateStatus) { min-height:1.2em; }
+:is(#wscExceptionsTable,#wscDueDateTable) { overflow-x:auto; border:1px solid #d4dde6; border-radius:8px; background:#fff; }
+:is(#wscExceptionsTable,#wscDueDateTable) table { width:100%; border-collapse:collapse; margin:0; font-size:clamp(13px,2vw,16px); }
+:is(#wscExceptionsTable,#wscDueDateTable) th, :is(#wscExceptionsTable,#wscDueDateTable) td { padding:8px clamp(4px,1.3vw,14px); text-align:left; border-bottom:1px solid #d4dde6; }
+:is(#wscExceptionsTable,#wscDueDateTable) th { background:#294b70; color:#fff; }
 #wscExceptionsTable :is(th,td):last-child { text-align:center; }
-#wscExceptionsTable td:nth-child(2) { white-space:nowrap; }
-#wscExceptionsTable tr:last-child td { border-bottom:0; }
+:is(#wscExceptionsTable,#wscDueDateTable) td:nth-child(2) { white-space:nowrap; }
+:is(#wscExceptionsTable,#wscDueDateTable) tr:last-child td { border-bottom:0; }
 #wscExceptionsTable input { width:22px; height:22px; margin:0; vertical-align:middle; accent-color:#294b70; }
 #wscExceptionsTable label { display:inline-grid; place-items:center; min-width:40px; min-height:40px; cursor:pointer; }
+#wscDueDateRefresh { width:auto; margin:0; padding:8px 14px; }
+#wscDueDateFilters input[type="search"] { max-width:12rem; }
+#wscDueDateTable .wsc-overdue td { color:#a01729; font-weight:700; }
+#wscDueDateTable td:last-child { white-space:nowrap; }
 #wscFavouritesHeading { font-size:18px; margin:0 0 8px; }
 .wsc-home-report-card { position:relative; padding:12px; margin:8px 0; border:1px solid #c7ced6; border-radius:8px; color:#172b4d; }
 .wsc-home-report-card.wsc-home-own { background:#fff2a8; border-color:#d9b536; }
@@ -795,6 +800,35 @@ input[type="reset"]:disabled,
     </div>
     <div class="wsc-module-header wsc-manager-action" hidden>
       <button id="wscExceptionsButton" class="wsc-module-main" data-wsc-favourite="exceptions" data-wsc-area="OFFICE_MANAGER" type="button" onclick="wscOpenExceptions()">Exceptions</button>
+    </div>
+    <div class="wsc-module-header wsc-manager-action" hidden>
+      <button id="wscDueDateButton" class="wsc-module-main" data-wsc-favourite="due-date" data-wsc-area="OFFICE_MANAGER" type="button" onclick="wscOpenDueDate()">Due Date</button>
+    </div>
+  </section>
+  <section id="wscDueDateScreen" data-wsc-home-view="due-date" aria-labelledby="wscDueDateHeading" hidden>
+    <button data-wsc-back type="button" onclick="wscShowHomeView('office', 'wscDueDateButton')">← Office Manager</button>
+    <h2 id="wscDueDateHeading" tabindex="-1">Due Date</h2>
+    <div class="wsc-exceptions-tools">
+      <span>Outstanding invoices</span>
+      <button id="wscDueDateRefresh" type="button">Refresh</button>
+    </div>
+    <fieldset id="wscDueDateFilters" aria-label="Filter outstanding invoices" disabled>
+      <label>Invoice number <input id="wscDueDateInvoice" type="search" autocomplete="off"></label>
+      <label>Date range by
+        <select id="wscDueDateField">
+          <option value="date">Invoice date</option>
+          <option value="dueDate">Due date</option>
+        </select>
+      </label>
+      <label>From <input id="wscDueDateFrom" type="date"></label>
+      <label>To <input id="wscDueDateTo" type="date"></label>
+    </fieldset>
+    <p id="wscDueDateStatus" role="status" aria-live="polite"></p>
+    <div id="wscDueDateTable" hidden>
+      <table aria-label="Outstanding invoice due dates">
+        <thead><tr><th scope="col">Invoice Number</th><th scope="col">Date</th><th scope="col">Due Date</th></tr></thead>
+        <tbody id="wscDueDateRows"></tbody>
+      </table>
     </div>
   </section>
   <section id="wscExceptionsScreen" data-wsc-home-view="exceptions" aria-labelledby="wscExceptionsHeading" hidden>
@@ -1995,7 +2029,7 @@ function validateTradeShowFields() {
   
 <script>
 // Keep version.txt in sync with this version so installed apps can pick up releases.
-const WSC_VERSION = "1.3.13";
+const WSC_VERSION = "1.3.14";
 let scanner = null;
 let lookupInProgress = false;
 const productCache = new Map();
@@ -5765,7 +5799,7 @@ const wscManagerMenus = {
 
 const wscHomePageNames = {
   home:'Home', stock:'Stock Management', 'stock-manager':'Stock Manager', office:'Office Manager', post:'Post Manager',
-  postage:'Postage Quotes', shopify:'Shopify Invoices', batch:'Batch Orders', 'back-orders':'Back Orders', exceptions:'Exceptions'
+  postage:'Postage Quotes', shopify:'Shopify Invoices', batch:'Batch Orders', 'back-orders':'Back Orders', exceptions:'Exceptions', 'due-date':'Due Date'
 };
 function wscShowHomeView(view = 'home', focusId) {
   const welcome = document.getElementById('welcomeScreen');
@@ -5774,6 +5808,7 @@ function wscShowHomeView(view = 'home', focusId) {
   if (view !== 'shopify' && !document.getElementById('wscShopifyInvoiceScreen').hidden) {
     window.wscClearShopifyInvoices?.();
   }
+  if (view !== 'due-date' && !document.getElementById('wscDueDateScreen').hidden) window.wscClearDueDate?.();
   if (view !== 'exceptions' && !document.getElementById('wscExceptionsScreen').hidden) window.wscClearExceptions?.();
   if (view !== 'postage') window.wscStopPostagePermissionChecks?.();
   if (view !== 'batch') window.wscHideBatchOrders?.();
@@ -8513,6 +8548,7 @@ function wscPaintPermissions(permissions) {
   }
   if (!canUseBackOrders && !document.getElementById('wscBackOrdersScreen').hidden) wscCloseManager('office');
   if (!canUsePost && !document.getElementById('wscPostMenuScreen').hidden) wscCloseManager('post');
+  if (!canUseOffice && !document.getElementById('wscDueDateScreen').hidden) wscCloseManager('office');
   if (!canUseOffice && !document.getElementById('wscExceptionsScreen').hidden) wscCloseManager('office');
   if (!canUseOffice && !document.getElementById('wscOfficeManagerScreen').hidden) wscCloseManager('office');
   if (cog) cog.style.display = permissions?.admin === true ? "block" : "none";
@@ -8961,7 +8997,7 @@ function wscLockForInactivity() {
   if(wscIdleDialog || !auth.currentUser || !sessionStorage.getItem(PIN_SESSION_KEY))return;
   window.wscPdfAdminDismiss?.();
   window.wscCloseQuickCheck?.();
-  if (!document.getElementById('wscExceptionsScreen').hidden) wscShowHomeView('office');
+  if (!document.getElementById('wscExceptionsScreen').hidden || !document.getElementById('wscDueDateScreen').hidden) wscShowHomeView('office');
   const refreshAllowed=wscIdleSafeToRefresh();
   window.wscCloseMailbox?.();
   sessionStorage.removeItem(PIN_SESSION_KEY);
