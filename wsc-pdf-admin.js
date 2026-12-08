@@ -126,18 +126,20 @@
     if (!Array.isArray(documents) || !documents.length) throw new Error('No PDF settings were returned.');
     const sections = new Map();
     const rows = document.createDocumentFragment();
+    function sectionFor(name) {
+      if (sections.has(name)) return sections.get(name);
+      const group = document.createElement('section');
+      const heading = document.createElement('h3');
+      heading.textContent = name;
+      group.append(heading);
+      sections.set(name, group);
+      rows.append(group);
+      return group;
+    }
+
     for (const doc of documents) {
       if (!Array.isArray(doc.options) || !doc.options.some(option => option.value === doc.mode)) {
         throw new Error('WSC returned an unrecognised PDF setting. Reload the list.');
-      }
-      let group = sections.get(doc.section);
-      if (!group) {
-        group = document.createElement('section');
-        const heading = document.createElement('h3');
-        heading.textContent = doc.section;
-        group.append(heading);
-        sections.set(doc.section, group);
-        rows.append(group);
       }
       const row = document.createElement('div');
       row.className = 'wsc-pdf-row';
@@ -161,7 +163,30 @@
       edit.setAttribute('aria-label', edit.title);
       edit.addEventListener('click', () => openEditor(doc));
       row.append(details, edit);
-      group.append(row);
+      sectionFor(doc.section).append(row);
+    }
+
+    const hasShippingReport = documents.some(doc =>
+      doc.id === 'QB_MISSING_SHIPPING_DETAILS' || /^(?:QuickBooks )?Missing Shipping Details$/i.test(doc.label.trim())
+    );
+    if (!hasShippingReport) {
+      const row = document.createElement('div');
+      row.className = 'wsc-pdf-row';
+      const details = document.createElement('div');
+      const title = document.createElement('strong');
+      title.textContent = 'Missing Shipping Details';
+      const when = document.createElement('p');
+      when.textContent = 'Invoice scan · Monday to Friday, 09:00 (UK)';
+      const instructions = document.createElement('p');
+      instructions.textContent = 'Manage email delivery in the ChatGPT task “QuickBooks Missing Shipping Details”.';
+      const link = document.createElement('a');
+      link.textContent = 'Open ChatGPT schedules';
+      link.href = 'https://chatgpt.com/schedules';
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      details.append(title, when, instructions, link);
+      row.append(details);
+      sectionFor('QuickBooks').append(row);
     }
     list.replaceChildren(rows);
   }
