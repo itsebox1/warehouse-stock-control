@@ -931,7 +931,7 @@ input[type="reset"]:disabled,
   <section id="wscPostageScreen" data-wsc-home-view="postage" hidden aria-labelledby="wscPostageHeading">
     <button data-wsc-back type="button" onclick="wscClosePostageQuotes()" style="width:100%;">← Home</button>
     <h2 id="wscPostageHeading" tabindex="-1" style="text-align:center;">📮 Postage Quotes</h2>
-    <p class="pqp-notice">Choose Live Click &amp; Drop, enter the parcel details and request prices. Live prices need an eligible online-postage account; check VAT, dimensions and contents before quoting.</p>
+    <p class="pqp-notice">Enter your parcel details, then choose Royal Mail or FedEx in step 4.</p>
     <p id="wscPQStepStatus" class="wizard-status" aria-live="polite">Step 1 of 5</p>
     <form id="wscPostageForm" onsubmit="return false;">
  <div class="layout"><div class="stack">
@@ -941,7 +941,7 @@ input[type="reset"]:disabled,
  </section>
  <section class="card" data-wsc-quote-step="2" hidden><div class="section-heading"><div class="number">02</div><div><h2>Choose your packaging</h2><p>Box suggestions come from your existing PandP guide.</p></div></div>
   <div class="grid two"><div><label for="wscPQGuideType">Packing guide</label><select id="wscPQGuideType"><option value="bottles">Average bottles</option><option value="blue">Blue kits</option><option value="black">Large black kits</option><option value="auto" hidden disabled>Automatic packing plan</option><option value="custom">Custom packaging</option></select></div><div id="wscPQGuideChoiceWrap"><label for="wscPQGuideChoice">Guide quantity</label><select id="wscPQGuideChoice"></select></div></div>
-  <div class="guide-result"><span>Suggested packaging</span><strong id="wscPQBoxName">—</strong></div>
+  <div class="guide-result"><span>Suggested packaging</span><strong id="wscPQBoxName">—</strong><strong data-wsc-quote-shipment hidden></strong></div>
   <p id="wscPQSuggestionMessage" class="section-tip" role="status" aria-live="polite"></p>
   <button id="wscPQAutoBox" class="secondary" type="button" style="width:100%;">↻ Suggest box from quantities</button>
   <div id="wscPQParcelList" class="parcel-plan" hidden></div>
@@ -951,13 +951,14 @@ input[type="reset"]:disabled,
  </section>
  <section class="card" data-wsc-quote-step="3" hidden><div class="section-heading"><div class="number">03</div><div><h2>Delivery details</h2><p>Enter the destination and check the packed weight.</p></div></div>
   <div class="grid three"><div><label for="wscPQDestination">Destination</label><select id="wscPQDestination"></select></div><div><label for="wscPQPostcode">Postcode <span class="hint">(optional)</span></label><input id="wscPQPostcode" type="text" autocomplete="off" placeholder="Enter postcode"></div><div id="wscPQSingleWeight"><label for="wscPQPackedWeight">Packed weight (kg)</label><input id="wscPQPackedWeight" type="number" min="0.001" step="0.001" placeholder="Enter packed weight" inputmode="decimal"></div></div>
-  <div id="wscPQMultiDelivery" hidden><p id="wscPQDeliveryWeights" class="parcel-summary"></p><small>Use Back to edit the weight or dimensions for a box.</small></div>
+  <div id="wscPQMultiDelivery" hidden><p><strong data-wsc-quote-shipment hidden></strong></p><p id="wscPQDeliveryWeights" class="parcel-summary"></p><small>Use Back to edit the weight or dimensions for a box.</small></div>
   <div id="wscPQOtherCountryWrap" hidden style="margin-top:14px"><label for="wscPQOtherCountry">Other destination</label><input id="wscPQOtherCountry" type="text" placeholder="Enter destination"><label for="wscPQOtherCountryCode" style="margin-top:12px;">Country code for live prices (three letters)</label><input id="wscPQOtherCountryCode" type="text" maxlength="3" placeholder="For example USA" autocapitalize="characters"></div>
   <div style="margin-top:14px"><label for="wscPQDestinationAddress">Destination address <span class="hint">(needed for a customer quote)</span></label><textarea id="wscPQDestinationAddress" rows="3" maxlength="500" autocomplete="street-address" placeholder="Recipient, street and town"></textarea><small>The postcode and destination above will also be included on the customer quote.</small><p id="wscPQAddressMessage" class="address-warning" role="status" hidden></p></div>
   <p class="section-tip">Choose an island or territory separately where listed. For live prices, the postcode is sent to Royal Mail; saved rates do not use it.</p>
  </section>
- <section class="card" data-wsc-quote-step="4" hidden><div class="section-heading"><div class="number">04</div><div><h2>Postage and quote</h2><p>Request live Click &amp; Drop prices, or enter a verified price.</p></div></div>
-  <fieldset class="mode-switch"><legend class="sr-only">Postage price source</legend><label><input type="radio" name="wscPostageSource" value="live" checked> Live Click &amp; Drop</label><label><input type="radio" name="wscPostageSource" value="manual"> Enter a price</label><label><input type="radio" name="wscPostageSource" value="table"> Saved reference rates (3 Nov 2026)</label></fieldset>
+ <section class="card" data-wsc-quote-step="4" hidden><div class="section-heading"><div class="number">04</div><div><h2>Postage and quote</h2><p>Choose how to price this shipment.</p></div></div>
+  <p data-wsc-quote-shipment hidden></p>
+  <fieldset class="mode-switch"><legend class="sr-only">Postage price source</legend><label><input type="radio" name="wscPostageSource" value="live" checked> Live Click &amp; Drop</label><label><input type="radio" name="wscPostageSource" value="fedex"> FedEx</label><label><input type="radio" name="wscPostageSource" value="manual"> Enter a price</label><label><input type="radio" name="wscPostageSource" value="table"> Saved reference rates (3 Nov 2026)</label></fieldset>
   <div id="wscPQLiveFields">
    <div id="wscPQSingleFormat"><label for="wscPQPackageFormat">Royal Mail package format</label><select id="wscPQPackageFormat" aria-describedby="wscPQFormatHint"><option value="">Choose the parcel format</option><option value="SmallParcel">Small parcel</option><option value="MediumParcel">Medium parcel</option><option value="LargeParcel">Large parcel</option><option value="LargeLetter">Large letter</option><option value="Letter">Letter</option></select>
    <small id="wscPQFormatHint" role="status" aria-live="polite">Enter the packed dimensions, destination and weight to suggest a format.</small>
@@ -968,6 +969,14 @@ input[type="reset"]:disabled,
    <div id="wscPQLiveParcelServices" hidden></div>
    <div id="wscPQLiveVatWrap" hidden style="margin-top:12px"><label for="wscPQLiveVatTreatment">Confirm VAT treatment with Click &amp; Drop</label><select id="wscPQLiveVatTreatment"><option value="">Choose how to handle VAT</option><option value="included">The Royal Mail cost already includes VAT</option><option value="add">Add the returned VAT to the cost</option></select><small>Royal Mail returns separate cost and VAT fields. Check how your account displays the total.</small></div>
    <p id="wscPQLiveStatus" class="section-tip" role="status">Enter parcel details, choose a format and get live prices.</p>
+  </div>
+  <div id="wscPQFedexFields" hidden>
+   <p><a id="wscPQFedexLink" href="https://www.fedex.com/en-gb/online/rating.html" target="_blank" rel="noopener">Get a quote from FedEx ↗</a></p>
+   <p class="section-tip">Enter the FedEx price for the whole shipment in pounds, including all boxes.</p>
+   <div class="grid two">
+    <div><label for="wscPQFedexPrice">FedEx shipment total (£)</label><div class="cost-field"><span>£</span><input id="wscPQFedexPrice" type="number" min="0" step="0.01" placeholder="0.00" inputmode="decimal"></div></div>
+    <div><label for="wscPQFedexService">FedEx service <span class="hint">(optional)</span></label><input id="wscPQFedexService" type="text" placeholder="Service on the FedEx quote"></div>
+   </div>
   </div>
   <div id="wscPQManualFields" class="grid two" hidden><div><label for="wscPQManualPrice">Total postage price (£)</label><div class="cost-field"><span>£</span><input id="wscPQManualPrice" type="number" min="0" step="0.01" placeholder="0.00" inputmode="decimal"></div></div><div><label for="wscPQManualService">Service</label><input id="wscPQManualService" type="text" placeholder="Enter the service name"></div></div>
   <div class="grid two" style="margin-top:14px"><div><label for="wscPQPackingCost">Packaging cost (£) <span class="hint">(optional)</span></label><div class="cost-field"><span>£</span><input id="wscPQPackingCost" type="number" min="0" step="0.01" value="0" inputmode="decimal"></div></div><div><label for="wscPQMarkup">Add percentage</label><input id="wscPQMarkup" type="number" min="0" step="0.1" value="10" inputmode="decimal"><small>Applied to postage plus packaging.</small></div></div>
@@ -985,7 +994,7 @@ input[type="reset"]:disabled,
  <dl class="breakdown"><div><dt>Destination address</dt><dd id="wscPQSummaryAddress">—</dd></div><div><dt>Packaging</dt><dd id="wscPQSummaryBox">—</dd></div><div><dt>Parcel dimensions</dt><dd id="wscPQSummaryDimensions" class="parcel-summary">—</dd></div><div><dt>Packed weight</dt><dd id="wscPQSummaryWeight" class="parcel-summary">—</dd></div><div><dt>Packaging cost</dt><dd id="wscPQSummaryPacking">—</dd></div><div><dt id="wscPQSummaryMarkupLabel">Uplift</dt><dd id="wscPQSummaryMarkup">—</dd></div><div class="total"><dt>Suggested charge</dt><dd id="wscPQChargeDisplay">—</dd></div></dl>
  <p id="wscPQQuoteNotice" class="notice" role="status">—</p>
  <div class="actions"><button class="primary" type="button" id="wscPQCopyQuote">Copy quote</button><button class="secondary" type="button" id="wscPQPrintQuote">Print / save PDF</button></div>
- <a class="quiet" href="https://send.royalmail.com/" target="_blank" rel="noopener">Check price with Royal Mail ↗</a><div id="wscPQActionMessage" class="hint" role="status" style="text-align:center;margin-top:8px"></div>
+ <a id="wscPQCarrierLink" class="quiet" href="https://send.royalmail.com/" target="_blank" rel="noopener">Check price with Royal Mail ↗</a><div id="wscPQActionMessage" class="hint" role="status" style="text-align:center;margin-top:8px"></div>
  </section></aside></div>
  <div class="wizard-navigation" aria-label="Quote steps"><button type="button" class="secondary" id="wscPQStepBack" hidden>← Back</button><button type="button" class="primary" id="wscPQStepNext">Next →</button></div>
     </form>
@@ -2064,7 +2073,7 @@ function validateTradeShowFields() {
   
 <script>
 // Keep version.txt in sync with this version so installed apps can pick up releases.
-const WSC_VERSION = "2.0.7";
+const WSC_VERSION = "2.0.8";
 let scanner = null;
 let lookupInProgress = false;
 const productCache = new Map();
@@ -9913,7 +9922,7 @@ if ('serviceWorker' in navigator) {
 }
 </script>
 <script src="./wsc-packing.js?v=20261112-parcels"></script>
-<section id="wscPostagePrint" aria-label="Printable postage quotation"><div id="wscPQPrintCustomerGreeting" hidden><p id="wscPQPrintGreeting"></p><p>Here is your quotation for the following:</p></div><h1 id="wscPQPrintHeading">WSC — Postage Quote</h1><p id="wscPQPrintIntro">Estimate only. Confirm price and service with Royal Mail Click &amp; Drop.</p><table id="wscPQPrintTable"></table><p id="wscPQPrintFooter">Check dimensions, contents and carrier acceptance. Saved reference rates, where selected, are dated 3 November 2026.</p></section>
+<section id="wscPostagePrint" aria-label="Printable postage quotation"><div id="wscPQPrintCustomerGreeting" hidden><p id="wscPQPrintGreeting"></p><p>Here is your quotation for the following:</p></div><h1 id="wscPQPrintHeading">WSC — Postage Quote</h1><p id="wscPQPrintIntro">Estimate only. Confirm the price and service with the carrier.</p><table id="wscPQPrintTable"></table><p id="wscPQPrintFooter">Check dimensions, contents and carrier acceptance.</p></section>
 <script>
 (function(){
 let RATES = {};
@@ -9929,6 +9938,7 @@ const formatLabels = {Letter:'Letter', LargeLetter:'Large letter', SmallParcel:'
   MediumParcel:'Medium parcel', LargeParcel:'Large parcel'};
 const estimateNote = 'Estimated from the PandP guide using the upper goods weight plus a carton and packing allowance.';
 let currentQuote = null, plannedParcels = [], packingEdited = false;
+let fedexShipmentKey = '';
 let autoSuggestionSignature = null, autoFormatSignature = null;
 let liveResults = [], liveSignature = '', liveRequestSerial = 0, liveBusy = false;
 let liveExpiresAt = 0, liveExpiryTimer = null;
@@ -10546,8 +10556,20 @@ function quoteParcels() {
 }
 function hasSize(parcel) { return parcel.dimensions.every(n => clean(n) && n > 0); }
 function hasWeight(parcel) { return clean(parcel.weight) && parcel.weight > 0; }
+function fedexQuote() {
+  const name = $('fedexService').value.trim();
+  return {
+    price: num('fedexPrice'),
+    service: name && !/^fedex\b/i.test(name) ? 'FedEx ' + name : name || 'FedEx',
+    source: 'FedEx shipment quote entered by staff'
+  };
+}
 function parcelHeading(parcel, index) { return 'Box ' + (index + 1) + ' · ' + parcel.name; }
 function parcelWeight(parcel) { return hasWeight(parcel) ? kilo(parcel.weight) + ' kg' : 'Enter packed weight'; }
+function shipmentWeightLabel(parcels, weight) {
+  if (parcels.length === 1) return weight === null ? '—' : kilo(weight) + ' kg';
+  return parcels.length + ' boxes · ' + (weight === null ? 'Enter each packed weight' : kilo(weight) + ' kg total');
+}
 function liveQueries(parcels = quoteParcels()) {
   const country = destinationCode(), postcode = $('postcode').value.trim();
   return parcels.map(parcel => ({
@@ -10861,22 +10883,35 @@ function update() {
   const weights = packingGuide.goodsWeight(quantityFields.map(num));
   $('goodsWeight').textContent = weights ? kilo(weights[0]) + ' – ' + kilo(weights[1]) + ' kg' : 'Enter whole numbers';
   const sourceMode = document.querySelector('input[name="wscPostageSource"]:checked').value;
-  const manual = sourceMode === 'manual', live = sourceMode === 'live';
+  const manual = sourceMode === 'manual', live = sourceMode === 'live', fedex = sourceMode === 'fedex';
   $('manualFields').hidden = !manual;
   $('liveFields').hidden = !live;
+  $('fedexFields').hidden = !fedex;
+  const shipmentKey = JSON.stringify([destinationCode(), countryName(), $('postcode').value.trim(),
+    $('destinationAddress').value.trim(), parcels.map(parcel => [parcel.dimensions, parcel.weight])]);
+  if (shipmentKey !== fedexShipmentKey) {
+    $('fedexPrice').value = '';
+    $('fedexService').value = '';
+    fedexShipmentKey = shipmentKey;
+  }
+  const carrierLink = $('carrierLink');
+  carrierLink.hidden = manual;
+  carrierLink.href = fedex ? $('fedexLink').href : 'https://send.royalmail.com/';
+  carrierLink.textContent = fedex ? 'Check price with FedEx ↗' : 'Check price with Royal Mail ↗';
   $('otherCountryWrap').hidden = $('destination').value !== '__other__';
   const currency = $('quoteCurrency').value, fxNeeded = currency !== 'GBP';
   $('quoteFxWrap').hidden = !fxNeeded;
   const fx = fxNeeded ? showReferenceRate('quoteFx', 'GBP', currency) : null;
   const quote = manual
     ? {price:num('manualPrice'), service:$('manualService').value.trim() || 'Service not entered', source:'Price entered by user'}
-    : live ? currentLiveQuote() : estimate();
+    : fedex ? fedexQuote() : live ? currentLiveQuote() : estimate();
   const country = countryName(), postcode = $('postcode').value.trim(), address = $('destinationAddress').value.trim();
   const packing = num('packingCost') ?? 0, markup = num('markup') ?? 0;
   let error = quote.error || '';
   if (!country) error = 'Enter a destination.';
   else if (!parcels.every(hasWeight)) error = 'Enter the packed weight for each box.';
   else if (!parcels.every(hasSize)) error = 'Enter the dimensions for each box.';
+  else if (fedex && !clean(quote.price)) error = 'Enter the FedEx price for the whole shipment in step 4.';
   else if (manual && !clean(quote.price)) error = 'Enter the total postage price.';
   else if (!clean(packing) || !clean(markup)) error = 'Enter a valid packaging cost and percentage.';
   const eligible = !error && clean(quote.price);
@@ -10885,25 +10920,31 @@ function update() {
   const fxError = eligible && fxNeeded && (fx === null || !Number.isFinite(total * fx));
   const charge = !eligible || fxError ? '—' : fxNeeded ? money(total * fx, currency) + ' (' + money(total) + ')' : money(total);
   const weight = parcels.every(hasWeight) ? parcels.reduce((sum, parcel) => sum + parcel.weight, 0) : null;
+  const shipmentWeight = shipmentWeightLabel(parcels, weight);
+  $('boxName').hidden = multiple;
+  for (const field of document.querySelectorAll('[data-wsc-quote-shipment]')) {
+    field.hidden = !multiple;
+    field.textContent = multiple ? shipmentWeight : '';
+  }
 
   $('summaryAddress').textContent = address || 'Not entered';
   $('summaryDest').textContent = (country || 'Destination not entered') + (postcode ? ' · ' + postcode : '');
   $('summaryBox').textContent = $('boxName').textContent;
   $('summaryDimensions').textContent = parcels.map((parcel, i) => (multiple ? parcelHeading(parcel, i) + ' — ' : '') +
     (hasSize(parcel) ? parcel.dimensions.join(' × ') + ' cm' : '—')).join('\n');
-  $('summaryWeight').textContent = weight === null ? '—' : kilo(weight) + ' kg' + (multiple ? ' total' : '');
+  $('summaryWeight').textContent = shipmentWeight;
   $('summaryPacking').textContent = clean(packing) ? money(packing) : '—';
   $('summaryMarkupLabel').textContent = 'Uplift' + (clean(markup) ? ' (' + markup + '%)' : '');
   $('summaryMarkup').textContent = eligible ? money(increase) : '—';
   $('postageDisplay').textContent = eligible ? money(quote.price) : '—';
   $('serviceDisplay').textContent = eligible ? quote.service + (quote.band ? ' · ' + quote.band : '') : 'No estimate available';
   $('chargeDisplay').textContent = charge;
-  const priceNote = manual ? 'Price entered manually. ' : live ?
+  const priceNote = fedex ? 'FedEx price entered for the whole shipment. ' : manual ? 'Price entered manually. ' : live ?
     'Live Click & Drop cost' + (quote.vatCost === null ? ' (VAT field unavailable). ' : ' · VAT field ' + money(quote.vatCost) + '. ') :
     'Saved reference rates dated 3 November 2026. ';
   const notice = $('quoteNotice');
   notice.textContent = error || priceNote + (plannedParcels.length ? 'Check the packing estimates against the actual parcels. ' : '') +
-    (fxError ? 'The suggested charge will appear when the exchange rate is available.' : 'Confirm the price, service and contents with Click & Drop.');
+    (fxError ? 'The suggested charge will appear when the exchange rate is available.' : 'Confirm the price, service and contents with the carrier.');
   notice.classList.toggle('good', eligible && !fxError);
   $('copyQuote').disabled = !eligible || fxError;
   $('printQuote').disabled = $('copyQuote').disabled;
@@ -10914,7 +10955,7 @@ function update() {
     packageFormats:live ? liveQueries(parcels).map(query => formatLabels[query.packageFormat]) : [],
     postage:quote.price, apiCost:live ? quote.apiCost : null, vatCost:live ? quote.vatCost : null,
     vatTreatment:live ? quote.vatTreatment : 'Not applicable', service:quote.service, parcelServices:quote.parcelServices || [],
-    source:quote.source, packing, markup, increase, total, charge, currency,
+    source:quote.source, sourceMode, packing, markup, increase, total, charge, currency,
     fxDescription:fxNeeded ? describeReferenceRate('GBP', currency, fx, referenceRates.published) : 'Not applicable',
     customerCharge:currency === 'GBP' ? money(total) : money(total * fx, currency)
   } : null;
@@ -10943,10 +10984,10 @@ function parcelRows(q, internal) {
  const prefix = q.estimated ? 'Estimated packed weight' : 'Packed weight';
  if(q.parcels.length === 1){
    const rows = [[prefix,kilo(q.weight)+' kg'],['Dimensions',q.parcels[0].dimensions.join(' × ')+' cm']];
-   if(internal) rows.push(['Royal Mail package format',q.packageFormats[0]||'Not applicable']);
+   if(internal && q.sourceMode !== 'fedex') rows.push(['Royal Mail package format',q.packageFormats[0]||'Not applicable']);
    return rows;
  }
- const rows = [[prefix+' (total)',kilo(q.weight)+' kg']];
+ const rows = [[prefix,shipmentWeightLabel(q.parcels, q.weight)]];
  for(const [i,parcel] of q.parcels.entries()){
    const details = [parcel.dimensions.join(' × ')+' cm',kilo(parcel.weight)+' kg'];
    if(internal) details.push(q.packageFormats[i],q.parcelServices[i]);
@@ -10959,13 +11000,14 @@ function inHouseRows(q){return [
  ['Bottles',q.bottles],['Blue kits',q.blueKits],['Large black kits',q.blackKits],['Estimated goods weight',q.goodsWeight],
  ['Packing guide',q.guide],['Guide quantity',q.guideChoice||'Not applicable'],['Packaging',q.box],
  ...parcelRows(q,true),
- ['Service',q.service],['Postage used in quote',money(q.postage)],['Royal Mail cost field',q.apiCost===null?'Not applicable':money(q.apiCost)],
- ['Royal Mail VAT field',q.vatCost===null?'Not supplied / not applicable':money(q.vatCost)],['VAT treatment',q.vatTreatment],
+ ['Service',q.service],['Postage used in quote',money(q.postage)],
+ ...(q.sourceMode === 'fedex' ? [] : [['Royal Mail cost field',q.apiCost===null?'Not applicable':money(q.apiCost)],
+ ['Royal Mail VAT field',q.vatCost===null?'Not supplied / not applicable':money(q.vatCost)],['VAT treatment',q.vatTreatment]]),
  ['Packaging cost',money(q.packing)],['Uplift ('+q.markup+'%)',money(q.increase)],['Quote currency',q.currency],
  ['Exchange rate',q.fxDescription],['Suggested charge',q.charge],['Source',q.source]
  ];}
-function customerRows(q){return [['Destination address',fullAddress(q)],...parcelRows(q,false),['Price',q.customerCharge]];}
-function quoteText(){if(!currentQuote)return '';return 'WSC — ESTIMATE ONLY\n'+inHouseRows(currentQuote).map(row=>row[0]+': '+row[1]).join('\n')+'\nConfirm current price, service and carrier acceptance in Click & Drop.';}
+function customerRows(q){return [['Destination address',fullAddress(q)],...parcelRows(q,false),...(q.sourceMode === 'fedex' ? [['Service',q.service]] : []),['Price',q.customerCharge]];}
+function quoteText(){if(!currentQuote)return '';return 'WSC — ESTIMATE ONLY\n'+inHouseRows(currentQuote).map(row=>row[0]+': '+row[1]).join('\n')+'\nConfirm the current price, service and acceptance with the carrier.';}
 function makePrint(kind){const customer=kind==='customer',table=$('printTable');$('printCustomerGreeting').hidden=!customer;if(customer)$('printGreeting').textContent=new Date().getHours()<12?'Good Morning,':'Good Afternoon,';$('printHeading').textContent=customer?'Customer Postage Quote':'WSC — In-house Postage Quote';$('printIntro').hidden=customer;$('printFooter').hidden=customer;table.replaceChildren();for(const [key,text] of (customer?customerRows(currentQuote):inHouseRows(currentQuote))){const row=document.createElement('tr'),label=document.createElement('td'),value=document.createElement('td');label.textContent=key;value.textContent=String(text);row.append(label,value);table.append(row);}}
 let quoteStep=1;
 function setQuoteStep(step,focus=true){quoteStep=Math.max(1,Math.min(5,step));document.querySelectorAll('#wscPostageScreen [data-wsc-quote-step]').forEach(el=>{el.hidden=Number(el.dataset.wscQuoteStep)!==quoteStep;});$('stepBack').hidden=quoteStep===1;$('stepNext').hidden=quoteStep===5;$('stepStatus').textContent='Step '+quoteStep+' of 5'+(quoteStep===5?' — Quote summary':'');if(quoteStep===5)updateQuoteCurrency();window.scrollTo(0,0);if(focus){const heading=document.querySelector('#wscPostageScreen [data-wsc-quote-step="'+quoteStep+'"] h2');if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true});}}}
@@ -10978,7 +11020,7 @@ $('autoBox').addEventListener('click',()=>suggestPackaging(true));
 $('destinationAddress').addEventListener('input',()=>{$('addressMessage').hidden=true;});
 $('printInternal').addEventListener('click',()=>printSelectedQuote('internal'));$('printCustomer').addEventListener('click',()=>printSelectedQuote('customer'));$('printCancel').addEventListener('click',()=>closePdfDialog());
 [...quantityFields,'postcode','destinationAddress','otherCountry','packageFormat','liveVatTreatment',
- 'manualPrice','manualService','packingCost','markup'].forEach(id=>{
+ 'manualPrice','manualService','fedexPrice','fedexService','packingCost','markup'].forEach(id=>{
   $(id).addEventListener('input',update);$(id).addEventListener('change',update);
 });
 ['destination','otherCountryCode'].forEach(id=>{
