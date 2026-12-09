@@ -1,5 +1,8 @@
 /* WSC 2.0 on-screen palette, sampled from the Exceptions report. */
 :root {
+  --wsc-button-font: Arial, Helvetica, sans-serif;
+  --wsc-button-size: 1rem;
+  --wsc-button-weight: 600;
   --wsc-page: #f3f6fa;
   --wsc-paper: #fff;
   --wsc-ink: #193444;
@@ -223,4 +226,13 @@ main[data-wsc-page] button.home[data-wsc-back] {
     linear-gradient(#193444, #193444) 50% 27% / 13% 37% no-repeat,
     linear-gradient(#193444, #193444) 68% 55% / 35% 13% no-repeat,
     white;
+}
+
+/* Keep labels consistent across embedded screens and inline-styled controls. */
+:root :is(button, input[type="button"], input[type="submit"], input[type="reset"],
+    [role="button"], summary),
+:root input[type="file"]::file-selector-button {
+  font-family: var(--wsc-button-font) !important;
+  font-size: var(--wsc-button-size) !important;
+  font-weight: var(--wsc-button-weight) !important;
 }

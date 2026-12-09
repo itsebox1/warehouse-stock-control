@@ -528,7 +528,7 @@ input[type="reset"]:disabled,
     body:has(#wscDatesLot:focus, #wscDatesExpiry:focus) { overflow: hidden; }
   }
   </style>
-  <link rel="stylesheet" href="./wsc-theme.css?v=2.0.1" media="screen">
+  <link rel="stylesheet" href="./wsc-theme.css?v=2.0.3" media="screen">
 </head>
 
 <body>
@@ -804,7 +804,7 @@ input[type="reset"]:disabled,
       <button id="wscBackOrdersButton" class="wsc-module-main" data-wsc-favourite="back-orders" data-wsc-area="BACK_ORDERS" type="button" onclick="wscOpenBackOrders()">📦 Back Orders</button>
     </div>
     <div class="wsc-module-header wsc-manager-action" hidden>
-      <button id="wscExceptionsButton" class="wsc-module-main" data-wsc-favourite="exceptions" data-wsc-area="EXCEPTIONS" type="button" onclick="wscOpenExceptions()">Shipping exceptions</button>
+      <button id="wscExceptionsButton" class="wsc-module-main" data-wsc-favourite="exceptions" data-wsc-area="EXCEPTIONS" type="button" onclick="wscOpenExceptions()">Shipping Exceptions</button>
     </div>
     <div class="wsc-module-header wsc-manager-action" hidden>
       <button id="wscDueDateButton" class="wsc-module-main" data-wsc-favourite="due-date" data-wsc-area="DUE_DATE" type="button" onclick="wscOpenDueDate()">Due Date</button>
@@ -868,7 +868,7 @@ input[type="reset"]:disabled,
     </fieldset>
     <p id="wscExceptionsStatus" role="status" aria-live="polite"></p>
     <div id="wscExceptionsTable" role="region" aria-label="Invoices by customer" tabindex="0" hidden>
-      <table aria-label="Shipping exceptions">
+      <table aria-label="Shipping Exceptions">
         <thead><tr><th scope="col">Customer</th><th scope="col">Count</th><th scope="col">Invoice</th><th scope="col">Invoice date</th><th scope="col">Missing details</th></tr></thead>
         <tbody id="wscExceptionsRows"></tbody>
       </table>
@@ -1012,7 +1012,7 @@ input[type="reset"]:disabled,
   </section>
   <button id="wscAdminCog" type="button" onclick="wscOpenAdmin()" aria-label="Administrator settings" title="Administrator settings" style="display:none; position:fixed; right:16px; bottom:16px; z-index:1200; width:52px; height:52px; border-radius:50%; padding:0; font-size:25px; background:#164b84; color:white; box-shadow:0 2px 12px #0004;">⚙️</button>
   <!-- WSC floating tools; admin cog remains permission controlled. -->
-  <button id="wscCurrencyFab" class="wsc-tool-fab" type="button" aria-label="Currency converter" title="Currency converter">💱</button>
+  <button id="wscCurrencyFab" class="wsc-tool-fab" type="button" aria-label="Currency converter" title="Currency converter"></button>
   <div id="wscHomeInfoTools" aria-label="Home information" hidden>
     <button id="wscUserFab" class="wsc-tool-fab" type="button" aria-haspopup="dialog" aria-controls="wscUserDialog" aria-label="Signed-in user" title="Signed-in user">?</button>
     <button id="wscBuildFab" class="wsc-tool-fab" type="button" aria-label="Build number" title="Build number">#</button>
@@ -2031,7 +2031,7 @@ function validateTradeShowFields() {
   
 <script>
 // Keep version.txt in sync with this version so installed apps can pick up releases.
-const WSC_VERSION = "2.0.2";
+const WSC_VERSION = "2.0.3";
 let scanner = null;
 let lookupInProgress = false;
 const productCache = new Map();
@@ -5801,7 +5801,7 @@ const wscManagerMenus = {
 
 const wscHomePageNames = {
   home:'Home', stock:'Stock Management', 'stock-manager':'Stock Manager', office:'Office Manager', post:'Post Manager',
-  postage:'Postage Quotes', shopify:'Shopify Invoices', batch:'Batch Orders', 'back-orders':'Back Orders', exceptions:'Shipping exceptions', 'due-date':'Due Date'
+  postage:'Postage Quotes', shopify:'Shopify Invoices', batch:'Batch Orders', 'back-orders':'Back Orders', exceptions:'Shipping Exceptions', 'due-date':'Due Date'
 };
 function wscShowHomeView(view = 'home', focusId) {
   const welcome = document.getElementById('welcomeScreen');
@@ -8044,7 +8044,7 @@ if (["ST","SC"].includes(selectedReportType)) {
 window.WSC_ADMIN_URL = "https://warehouse-stock-reports.tmerry.workers.dev";
 let wscAdminData = null;
 let wscPermissions = null;
-const wscLabels = {EXCEPTIONS:"Shipping exceptions",DUE_DATE:"Due Date",BATCH_ORDERS:"📋 Batch Orders",BACK_ORDERS:"📦 Back Orders",SHOPIFY_INVOICES:"🧾 Shopify Invoices",POSTAGE_QUOTES:"📮 Postage Quotes",WEEKLY_BOM:"🧩 Weekly BOM",BOM:"🧩 BOM – Bill of Materials",ST:"📦 ST – Stock Take",SC:"📋 SC – Stock Count",TR:"🎪 TR – Trade Show",DL:"🚚 DL – Delivery",DATES:"📅 Check Dates"};
+const wscLabels = {EXCEPTIONS:"Shipping Exceptions",DUE_DATE:"Due Date",BATCH_ORDERS:"📋 Batch Orders",BACK_ORDERS:"📦 Back Orders",SHOPIFY_INVOICES:"🧾 Shopify Invoices",POSTAGE_QUOTES:"📮 Postage Quotes",WEEKLY_BOM:"🧩 Weekly BOM",BOM:"🧩 BOM – Bill of Materials",ST:"📦 ST – Stock Take",SC:"📋 SC – Stock Count",TR:"🎪 TR – Trade Show",DL:"🚚 DL – Delivery",DATES:"📅 Check Dates"};
 function wscFunctionAllowed(areas, area) {
   const orderAccess = areas?.BATCH_ORDERS === true || areas?.BACK_ORDERS === true;
   // Before individual report permissions existed, both reports used Office Manager access.
