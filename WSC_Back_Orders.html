@@ -111,6 +111,10 @@
           <h1 id="wscp-report-title" tabindex="-1"></h1>
           <button type="button" id="wscp-report-print" class="wscp-secondary wscp-print cursor-interaction">Print as PDF</button>
         </div>
+        <div id="wscp-po-tools" hidden><div class="wscp-report-filters">
+          <button type="button" class="wscp-secondary" id="wscp-po-refresh">Refresh from QuickBooks</button>
+          <label>Use QuickBooks report CSV <input type="file" accept=".csv,text/csv" id="wscp-po-file"></label></div>
+          <p id="wscp-po-source" role="status"></p></div>
         <p id="wscp-report-print-status" role="status" hidden></p>
         <div class="wscp-filters wscp-report-filters">
           <label class="wscp-field">Search column <select id="wscp-report-search-column"></select></label>
@@ -1368,6 +1372,7 @@ window.wscCustomerPicker = (function () {
 })();
 
 </script>
+<script src="./wsc-open-po-csv.js"></script>
 <script>
 const reportConfig = {"fields":{"number":{"label":"WSC ref"},"customer":{"label":"Customer"},"date":{"label":"Order date","format":"date"},"reference":{"label":"Customer order / PO ref.","product":true},"currency":{"label":"Currency"},"notes":{"label":"Notes"},"customerId":{"label":"QB ID"},"billing":{"label":"Billing address"},"delivery":{"label":"Delivery address"},"contactName":{"label":"Contact name"},"phone":{"label":"Phone"},"email":{"label":"Email"},"status":{"label":"Status"},"orderQty":{"label":"Backorder Total Qty","format":"quantity"},"orderAmount":{"label":"Backorder Total Amount","format":"money"},"item":{"label":"Item","product":true},"description":{"label":"Description","product":true},"backordered":{"label":"Backordered Qty","format":"quantity","product":true},"price":{"label":"Unit Price","format":"money","product":true},"amount":{"label":"Item Total Amount","format":"money","product":true}},"builtIn":{"po":{"name":"Backorder for PO Report","columns":["customer","backordered","item","description","price","amount"],"labels":{"backordered":"Backordered","price":"Unit price","amount":"Total amount"}},"bareBones":{"name":"Bare Bones Backorder Report","columns":["item","backordered"],"labels":{"backordered":"Backordered"}}}};
 (() => {
@@ -1761,13 +1766,13 @@ const reportConfig = {"fields":{"number":{"label":"WSC ref"},"customer":{"label"
   }
 
   function reportLabel(report, column) {
-    return report.labels?.[column] || reportConfig.fields[column].label;
+    return report.labels?.[column] || (report.fields || reportConfig.fields)[column].label;
   }
 
   function displayReportValue(row, column) {
     const value = row[column];
     if (value === null || value === undefined || value === '') return '—';
-    switch (reportConfig.fields[column].format) {
+    switch ((activeReport.fields || reportConfig.fields)[column].format) {
       case 'money': return formatMoney(value, row.currency);
       case 'quantity': return amounts.format(value);
       case 'date': return displayDate(value);
@@ -1785,7 +1790,7 @@ const reportConfig = {"fields":{"number":{"label":"WSC ref"},"customer":{"label"
       if (value == null || value === '') return false;
       const display = displayReportValue(row, searchColumn).normalize('NFKC').toLowerCase();
       if (display.includes(query)) return true;
-      const format = reportConfig.fields[searchColumn].format;
+      const format = (activeReport.fields || reportConfig.fields)[searchColumn].format;
       if (format === 'money') return display.replaceAll(',', '').includes(query);
       return String(value).normalize('NFKC').toLowerCase().includes(query);
     });
@@ -1795,7 +1800,7 @@ const reportConfig = {"fields":{"number":{"label":"WSC ref"},"customer":{"label"
     for (const row of rows) {
       const tr = element('tr');
       for (const column of columns) {
-        const format = reportConfig.fields[column].format;
+        const format = (activeReport.fields || reportConfig.fields)[column].format;
         tr.append(element('td', displayReportValue(row, column), format === 'money' || format === 'quantity' ? 'wscp-number' : ''));
       }
       body.append(tr);
@@ -1807,11 +1812,14 @@ const reportConfig = {"fields":{"number":{"label":"WSC ref"},"customer":{"label"
       : activeReport.kind ? 'No products are currently backordered.' : 'No back orders to report.';
   }
 
-  function openReport(report) {
+  function openReport(report, rows = reportRows(report)) {
+    ui("po-tools").hidden = report !== coverageReport;
+    ui("report-table").parentElement.hidden = false;
+    ui("report-print").disabled = report === coverageReport;
     activeReport = report;
-    activeReportRows = reportRows(report);
-    reportSortColumn = report.columns[0];
-    reportSortDirection = 1;
+    activeReportRows = rows;
+    reportSortColumn = report === coverageReport ? "shortage" : report.columns[0];
+    reportSortDirection = report === coverageReport ? -1 : 1;
     ui('report-title').textContent = report.name;
     ui('report-search').value = '';
     const searchSelect = ui('report-search-column');
@@ -1824,7 +1832,7 @@ const reportConfig = {"fields":{"number":{"label":"WSC ref"},"customer":{"label"
 
     reportHeaders.clear();
     ui('report-head').replaceChildren(...report.columns.map(column => {
-      const format = reportConfig.fields[column].format;
+      const format = (activeReport.fields || reportConfig.fields)[column].format;
       const header = element('th', null, format === 'money' || format === 'quantity' ? 'wscp-number' : '');
       header.scope = 'col';
       header.append(sortButton(reportLabel(report, column), () => {
@@ -1840,6 +1848,62 @@ const reportConfig = {"fields":{"number":{"label":"WSC ref"},"customer":{"label"
     showView('report', 'report-title');
   }
 
+  const coverageReport = {
+    name:'Back Orders vs Open Purchase Orders', kind:'coverage',
+    columns:['item','backordered','pos','incoming','covered','shortage'],
+    fields:{item:{label:'SKU'}, backordered:{label:'Customer backorder',format:'quantity'},
+      pos:{label:'Supplier purchase orders'}, incoming:{label:'Still due on POs',format:'quantity'},
+      covered:{label:'Covered by POs',format:'quantity'}, shortage:{label:'Still to order',format:'quantity'}}
+  };
+  let coverageSequence = 0;
+  async function loadCoverage(file) {
+    const sequence = ++coverageSequence;
+    const current = () => view === 'report' && activeReport === coverageReport && sequence === coverageSequence;
+    const status = ui('po-source');
+    const results = ui('report-table').parentElement;
+    results.hidden = true;
+    ui('report-print').disabled = true;
+    status.textContent = 'Checking customer backorders and supplier purchase orders…';
+    try {
+      const {orders: saved} = await requestOrders();
+      if (!current()) return;
+      const demand = new Map();
+      for (const order of saved) for (const line of order.lines) {
+        const qty = Number(remaining(line));
+        if (!Number.isFinite(qty) || qty < 0) throw Error('Invalid customer backorder quantity.');
+        if (!qty) continue;
+        const sku = String(line.sku || '').trim().toUpperCase();
+        if (!sku) throw Error('A customer backorder is missing its SKU.');
+        demand.set(sku, (demand.get(sku) || 0) + qty);
+      }
+      if (!demand.size) {status.textContent = 'No products are currently backordered.'; return;}
+      const data = file ? await window.wscReadOpenPoCsv(file) : await bridge.openPurchaseOrders([...demand.keys()]);
+      if (!current()) return;
+      const supply = new Map();
+      for (const line of data.lines) {
+        if (![line.outstanding,line.ordered,line.received].every(n => Number.isFinite(n) && n >= 0)) throw Error('Invalid supplier quantities.');
+        const sku = line.sku.trim().toUpperCase();
+        if (!supply.has(sku)) supply.set(sku, []);
+        supply.get(sku).push(line);
+      }
+      activeReportRows = Array.from(demand, ([item, backordered]) => {
+        const lines = supply.get(item) || [];
+        const incoming = lines.reduce((n,l) => n+l.outstanding,0);
+        const covered = Math.min(incoming,backordered);
+        const pos = lines.map(l => l.poNumber+' — '+l.ordered+' ordered, '+l.received+' received, '+l.outstanding+' due').join('; ') || 'No open PO';
+        return {item,backordered,pos,incoming,covered,shortage:backordered-covered};
+      });
+      status.textContent = file ? 'QuickBooks CSV · '+(data.sourceAsOf || file.name) : 'Live QuickBooks · '+new Date().toLocaleString('en-GB');
+      renderReport();
+      results.hidden = false;
+      ui('report-print').disabled = false;
+    } catch(error) {
+      if (current()) status.textContent = (error.message || 'Lookup failed.') + (file ? '' : ' You can also use Nic’s QuickBooks report CSV.');
+    }
+  }
+  ui('po-refresh').onclick = () => loadCoverage();
+  ui('po-file').onchange = e => { const file=e.target.files[0]; e.target.value=''; if(file) loadCoverage(file); };
+
   function visibleReports() {
     const templates = builtInReports.map(report => ({...report, ...templatePreferences.get(report.kind)}));
     return [...templates.filter(report => !report.deleted), ...customReports];
@@ -1848,6 +1912,7 @@ const reportConfig = {"fields":{"number":{"label":"WSC ref"},"customer":{"label"
   function reportKey(report) { return report.kind ?? String(report.number); }
 
   async function runReport(report) {
+    if (report === coverageReport) { openReport(report, []); await loadCoverage(); return; }
     if (!isLive) { openReport(report); return; }
     if (openingReport) return;
     openingReport = true;
@@ -1871,7 +1936,7 @@ const reportConfig = {"fields":{"number":{"label":"WSC ref"},"customer":{"label"
   function renderReportMenu() {
     const menu = ui('report-menu');
     const focusId = menu.contains(document.activeElement) ? document.activeElement.id : '';
-    const items = visibleReports().map(report => {
+    const items = [...visibleReports(),coverageReport].map(report => {
       const open = control(report.name, 'wscp-secondary', () => void runReport(report));
       open.id = 'wscp-report-open-' + reportKey(report);
       return open;
@@ -2632,7 +2697,7 @@ const reportConfig = {"fields":{"number":{"label":"WSC ref"},"customer":{"label"
     const report = activeReport;
     const button = ui('report-print');
     if (!report || view !== 'report' || button.disabled) return;
-    const id = report.kind === 'po' ? 'BK_PO' : report.kind === 'bareBones' ? 'BK_BARE' : 'BK_CUSTOM';
+    const id = report === coverageReport || report.kind === 'po' ? 'BK_PO' : report.kind === 'bareBones' ? 'BK_BARE' : 'BK_CUSTOM';
     const status = ui('report-print-status');
     status.hidden = true;
     button.disabled = true;
