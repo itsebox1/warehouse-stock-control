@@ -30,7 +30,7 @@
   <script src="./wsc-exceptions.js?v=6" defer></script>
   <script src="./wsc-due-date.js?v=3" defer></script>
   <link rel="manifest" href="manifest.webmanifest">
-  <meta name="theme-color" content="#163e6e">
+  <meta name="theme-color" content="#294b70">
   <link rel="icon" type="image/png" sizes="192x192" href="wsc-icon-192.png">
 
   <link rel="apple-touch-icon" href="Warehouse%20Stock%20Control.png">
@@ -528,6 +528,7 @@ input[type="reset"]:disabled,
     body:has(#wscDatesLot:focus, #wscDatesExpiry:focus) { overflow: hidden; }
   }
   </style>
+  <link rel="stylesheet" href="./wsc-theme.css?v=2.0" media="screen">
 </head>
 
 <body>
@@ -2030,7 +2031,7 @@ function validateTradeShowFields() {
   
 <script>
 // Keep version.txt in sync with this version so installed apps can pick up releases.
-const WSC_VERSION = "1.3.19";
+const WSC_VERSION = "2.0.0";
 let scanner = null;
 let lookupInProgress = false;
 const productCache = new Map();

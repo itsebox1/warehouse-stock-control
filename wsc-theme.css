@@ -1,0 +1,199 @@
+/* WSC 2.0 on-screen palette, sampled from the Exceptions report. */
+:root {
+  --wsc-page: #f3f6fa;
+  --wsc-paper: #fff;
+  --wsc-ink: #193444;
+  --wsc-muted: #536a76;
+  --wsc-bar: #294b70;
+  --wsc-action: #244b72;
+  --wsc-teal: #105f64;
+  --wsc-tint: #f1f6f6;
+  --wsc-rule: #d5e0e2;
+  --wsc-frame: #d4dde6;
+  --wsc-field: #bccad6;
+  --wsc-radius: 8px;
+  --wsc-pad: clamp(12px, 2vw, 20px);
+}
+body {
+  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--wsc-page);
+  color: var(--wsc-ink);
+}
+:root [data-wsc-page]:not(.wsc-inline-report, .wsc-framed-page) {
+  background-color: var(--wsc-page);
+  border-color: var(--wsc-frame);
+  color: var(--wsc-ink);
+}
+:root .wsc-page-bar, :root #wsc-back-orders-preview .wscp-header {
+  background-color: var(--wsc-bar);
+  color: white;
+}
+:root :is(.wsc-page-bar, .wscp-header) span { color: #f3f6fa; }
+[data-wsc-page] > h2, [data-wsc-home-view] > h2,
+#deliveryReviewScreen > div > h2, main[data-wsc-page] > h1,
+#wscReportPanel > h2, .wscp-heading h1 {
+  color: var(--wsc-ink);
+  font-size: clamp(22px, 3.6vw, 27px);
+  line-height: 1.2;
+}
+main[data-wsc-page] > h1 { text-align: left; }
+[data-wsc-page] button[data-wsc-back], :root #wsc-back-orders-preview .wscp-link {
+  color: var(--wsc-action);
+}
+
+/* Manager menus retain their separate alert, favourite and ownership states. */
+.wsc-manager-entry, .wsc-module-header:not(.wsc-attention, .wsc-other-attention) {
+  background-color: var(--wsc-action);
+  border-radius: var(--wsc-radius);
+}
+.wsc-manager-entry, .wsc-module-header .wsc-module-main {
+  padding: 12px 16px;
+  min-height: 44px;
+  text-align: left;
+  font-weight: 600;
+}
+.wsc-module-header.wsc-attention, .wsc-module-header.wsc-other-attention {
+  border-radius: var(--wsc-radius);
+}
+.wsc-module-detail { background-color: var(--wsc-paper); border-color: var(--wsc-frame); }
+.wsc-module-header .wsc-module-arrow { border-left: 1px solid currentColor; }
+
+:root #wsc-back-orders-preview {
+  --wscp-page: var(--wsc-page);
+  --wscp-text: var(--wsc-ink);
+  --wscp-tint: var(--wsc-tint);
+  --wscp-muted: var(--wsc-muted);
+  --wscp-line: var(--wsc-rule);
+  --wscp-blue: var(--wsc-action);
+}
+:is(#wscPostageScreen, main[data-wsc-page]) .card,
+#wscShopifyInvoiceScreen .wsc-invoice-card, #wsc-back-orders-preview .wscp-panel,
+.wsc-admin-section, #wscQuickCheck, #deliveryInvoiceDetails {
+  background-color: var(--wsc-paper);
+  border-color: var(--wsc-frame);
+  border-radius: var(--wsc-radius);
+}
+:is(#stockTakeSession, #stockCountSession, #wscDatesAdmin, #wscReportPanel),
+:is(#tradeShowSearchSection, #tradeShowTakenSection, #tradeShowReturnsSection,
+    #stStartNewSection, #scStartNewSection) {
+  box-sizing: border-box;
+  background-color: var(--wsc-paper);
+  border: 1px solid var(--wsc-frame);
+  border-radius: var(--wsc-radius);
+  padding: var(--wsc-pad);
+}
+:is(#stockTakeSession, #stockCountSession, #deliveryInvoiceDetails, #wscDatesAdmin,
+    #tradeShowSearchSection, #tradeShowTakenSection, #tradeShowReturnsSection,
+    #stStartNewSection, #scStartNewSection, #wscQuickCheck) > h3:first-of-type,
+#deliveryReviewScreen h3, #wscShopifyInvoiceScreen .wsc-invoice-card h3,
+#wscPostageScreen .section-heading h2, main[data-wsc-page] .card h2,
+:root #wsc-back-orders-preview .wscp-panel h2 {
+  color: var(--wsc-teal);
+  line-height: 1.25;
+}
+:is(#stockTakeSession, #stockCountSession, #tradeShowSearchSection, #wscQuickCheck) > h3:first-child {
+  margin-top: 0;
+}
+#wscPostageScreen .number, main[data-wsc-page] .section-title .number {
+  background-color: var(--wsc-teal);
+  color: white;
+}
+#wscPostageScreen :is(.estimate, .calculated, .guide-result), #wscQuickCheckResult,
+main[data-wsc-page] :is(.totals, .post-breakdown, .qb-customer-panel, .price-panel),
+#wscCurrencyDialog .wsc-currency-other {
+  background-color: var(--wsc-tint);
+  border-color: var(--wsc-rule);
+}
+#wscPostageScreen .estimate strong, #wscQuickCheckQuantity { color: var(--wsc-teal); }
+#wscShopifyInvoiceScreen .wsc-invoice-result, main[data-wsc-page] :is(.soft, .minor),
+:root #wsc-back-orders-preview .wscp-secondary {
+  background-color: var(--wsc-paper);
+  color: var(--wsc-action);
+  border: 1px solid var(--wsc-field);
+}
+main[data-wsc-page] :is(.primary, .home), :root #wsc-back-orders-preview .wscp-primary {
+  background-color: var(--wsc-action);
+  color: white;
+}
+#wscAdminPanel .wsc-admin-section > summary, :root #wscPdfAdminDialog h3 {
+  background-color: var(--wsc-teal);
+  color: white;
+}
+
+/* Limit table styling to WSC report data. User signature HTML and customer
+   document previews own their own typography and colours. */
+:is(#wscExceptionsTable, #wscDueDateTable, #wscReportPanel, #reportDisplayScreen,
+    #stCountReviewContent, #tradeShowReportList, #wsc-back-orders-preview) table {
+  background-color: var(--wsc-paper);
+  color: var(--wsc-ink);
+  font-variant-numeric: tabular-nums;
+}
+:is(#wscExceptionsTable, #wscDueDateTable, #wscReportPanel, #reportDisplayScreen,
+    #stCountReviewContent, #tradeShowReportList, #wsc-back-orders-preview) th,
+:root #wsc-back-orders-preview th {
+  background-color: var(--wsc-teal);
+  color: white;
+  border-color: var(--wsc-rule);
+}
+:root #wsc-back-orders-preview th .wscp-sort,
+:root #wsc-back-orders-preview th .wscp-sort span { color: white; }
+:is(#wscExceptionsTable, #wscDueDateTable, #wscReportPanel, #reportDisplayScreen,
+    #stCountReviewContent, #tradeShowReportList, #wsc-back-orders-preview) tr:nth-child(even) {
+  background-color: var(--wsc-tint);
+}
+:is(#wscDueDateTable, #wscReportPanel, #reportDisplayScreen, #tradeShowReportList,
+    #stCountReviewContent, #wsc-back-orders-preview) td { border-color: var(--wsc-rule); }
+:is(#tradeShowReportList, #stCountReviewContent) th { background-color: var(--wsc-teal) !important; }
+#tradeShowReportList :is(th, td) { border-color: var(--wsc-rule) !important; }
+:root #wscDueDateTable { border-color: var(--wsc-frame); }
+:root #wscDueDateTable th { background-color: var(--wsc-teal); }
+
+:where([data-wsc-page], dialog) :is(input:not([type]), input[type="text"],
+    input[type="search"], input[type="email"], input[type="password"], input[type="date"],
+    input[type="number"], select, textarea):not(:disabled, [readonly], [aria-invalid="true"]) {
+  color: var(--wsc-ink);
+  border-color: var(--wsc-field);
+  border-radius: 6px;
+}
+:is(#loginScreen, #pinLockScreen) input { border: 1px solid var(--wsc-field); border-radius: 6px; }
+:where([data-wsc-page], dialog, #wsc-back-orders-preview) :is(input[type="checkbox"], input[type="radio"]) {
+  accent-color: var(--wsc-teal);
+}
+:root :is(#wscUserDialog, #wscMailboxDialog, #wscSignatureDialog, #wscPdfAdminDialog,
+    #wscPQPdfDialog, #wscCurrencyDialog), #wsc-back-orders-preview dialog {
+  color: var(--wsc-ink);
+  background-color: var(--wsc-paper);
+  border: 1px solid var(--wsc-frame);
+  border-radius: 12px;
+}
+:root :is(#wscUserDialog, #wscMailboxDialog, #wscSignatureDialog, #wscPdfAdminDialog,
+    #wscPQPdfDialog, #wscCurrencyDialog) :is(h2, h3):first-child {
+  color: var(--wsc-teal);
+}
+:root #wscPdfAdminDialog section h3 { color:white; }
+:where([data-wsc-page], dialog, #wsc-back-orders-preview) :focus-visible {
+  outline: 3px solid #237c84;
+  outline-offset: 2px;
+}
+
+/* Report and delivery cards are also built after a refresh. */
+#deliveryReviewProducts > div, [data-wsc-page] details[data-report-number] {
+  background-color: var(--wsc-paper);
+  border-color: var(--wsc-rule) !important;
+  border-radius: var(--wsc-radius) !important;
+}
+#deliveryReviewProducts > div > h3 { margin-top: 0; }
+[data-wsc-page] details[data-report-number] > summary { color: var(--wsc-bar); }
+:is(#wscMessageOverlay, #wscConfirmOverlay) > div,
+:is(#wscQBIssuesDialog, #wscQBReviewDialog, #wscBOMDownloadDialog) {
+  border: 1px solid var(--wsc-frame);
+  border-radius: 12px !important;
+  color: var(--wsc-ink) !important;
+  background-color: var(--wsc-paper);
+}
+:is(#wscMessageOverlay, #wscConfirmOverlay, #wscQBIssuesDialog,
+    #wscQBReviewDialog, #wscBOMDownloadDialog) h2 { color: var(--wsc-ink); }
+main[data-wsc-page] button.home[data-wsc-back] {
+  color: var(--wsc-action);
+  background: transparent;
+}
