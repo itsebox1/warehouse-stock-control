@@ -793,18 +793,18 @@ input[type="reset"]:disabled,
     <div class="wsc-module-header wsc-manager-action" hidden>
       <button id="wscShopifyInvoiceButton" class="wsc-module-main" data-wsc-favourite="shopify" data-wsc-area="SHOPIFY_INVOICES" type="button" onclick="wscOpenShopifyInvoices()">🧾 Shopify Invoices</button>
     </div>
+    <div class="wsc-module-header wsc-manager-action" hidden>
+      <button id="wscBatchOrderButton" class="wsc-module-main" data-wsc-favourite="batch" data-wsc-area="BATCH_ORDERS" type="button" onclick="wscOpenBatchOrders()">📋 Batch Orders</button>
+    </div>
   </section>
   <section id="wscOfficeManagerScreen" data-wsc-home-view="office" aria-labelledby="wscOfficeManagerHeading" hidden>
     <button data-wsc-back type="button" onclick="wscCloseManager('office')" style="width:100%;">← Home</button>
     <h2 id="wscOfficeManagerHeading" tabindex="-1" style="text-align:center;"><span class="wsc-office-icon" aria-hidden="true"></span>Office Manager</h2>
     <div class="wsc-module-header wsc-manager-action" hidden>
-      <button id="wscBatchOrderButton" class="wsc-module-main" data-wsc-favourite="batch" data-wsc-area="BATCH_ORDERS" type="button" onclick="wscOpenBatchOrders()">📋 Batch Orders</button>
-    </div>
-    <div class="wsc-module-header wsc-manager-action" hidden>
       <button id="wscBackOrdersButton" class="wsc-module-main" data-wsc-favourite="back-orders" data-wsc-area="BACK_ORDERS" type="button" onclick="wscOpenBackOrders()">📦 Back Orders</button>
     </div>
     <div class="wsc-module-header wsc-manager-action" hidden>
-      <button id="wscExceptionsButton" class="wsc-module-main" data-wsc-favourite="exceptions" data-wsc-area="EXCEPTIONS" type="button" onclick="wscOpenExceptions()">Exceptions</button>
+      <button id="wscExceptionsButton" class="wsc-module-main" data-wsc-favourite="exceptions" data-wsc-area="EXCEPTIONS" type="button" onclick="wscOpenExceptions()">Shipping exceptions</button>
     </div>
     <div class="wsc-module-header wsc-manager-action" hidden>
       <button id="wscDueDateButton" class="wsc-module-main" data-wsc-favourite="due-date" data-wsc-area="DUE_DATE" type="button" onclick="wscOpenDueDate()">Due Date</button>
@@ -2031,7 +2031,7 @@ function validateTradeShowFields() {
   
 <script>
 // Keep version.txt in sync with this version so installed apps can pick up releases.
-const WSC_VERSION = "2.0.1";
+const WSC_VERSION = "2.0.2";
 let scanner = null;
 let lookupInProgress = false;
 const productCache = new Map();
@@ -5801,7 +5801,7 @@ const wscManagerMenus = {
 
 const wscHomePageNames = {
   home:'Home', stock:'Stock Management', 'stock-manager':'Stock Manager', office:'Office Manager', post:'Post Manager',
-  postage:'Postage Quotes', shopify:'Shopify Invoices', batch:'Batch Orders', 'back-orders':'Back Orders', exceptions:'Exceptions', 'due-date':'Due Date'
+  postage:'Postage Quotes', shopify:'Shopify Invoices', batch:'Batch Orders', 'back-orders':'Back Orders', exceptions:'Shipping exceptions', 'due-date':'Due Date'
 };
 function wscShowHomeView(view = 'home', focusId) {
   const welcome = document.getElementById('welcomeScreen');
@@ -8044,10 +8044,9 @@ if (["ST","SC"].includes(selectedReportType)) {
 window.WSC_ADMIN_URL = "https://warehouse-stock-reports.tmerry.workers.dev";
 let wscAdminData = null;
 let wscPermissions = null;
-const wscLabels = {EXCEPTIONS:"Exceptions",DUE_DATE:"Due Date",BATCH_ORDERS:"📋 Batch Orders",BACK_ORDERS:"📦 Back Orders",SHOPIFY_INVOICES:"🧾 Shopify Invoices",POSTAGE_QUOTES:"📮 Postage Quotes",WEEKLY_BOM:"🧩 Weekly BOM",BOM:"🧩 BOM – Bill of Materials",ST:"📦 ST – Stock Take",SC:"📋 SC – Stock Count",TR:"🎪 TR – Trade Show",DL:"🚚 DL – Delivery",DATES:"📅 Check Dates"};
+const wscLabels = {EXCEPTIONS:"Shipping exceptions",DUE_DATE:"Due Date",BATCH_ORDERS:"📋 Batch Orders",BACK_ORDERS:"📦 Back Orders",SHOPIFY_INVOICES:"🧾 Shopify Invoices",POSTAGE_QUOTES:"📮 Postage Quotes",WEEKLY_BOM:"🧩 Weekly BOM",BOM:"🧩 BOM – Bill of Materials",ST:"📦 ST – Stock Take",SC:"📋 SC – Stock Count",TR:"🎪 TR – Trade Show",DL:"🚚 DL – Delivery",DATES:"📅 Check Dates"};
 function wscFunctionAllowed(areas, area) {
   const orderAccess = areas?.BATCH_ORDERS === true || areas?.BACK_ORDERS === true;
-  if (area === 'OFFICE_MANAGER') return orderAccess || areas?.EXCEPTIONS === true || areas?.DUE_DATE === true;
   // Before individual report permissions existed, both reports used Office Manager access.
   if (area === 'EXCEPTIONS' || area === 'DUE_DATE') {
     if (areas?.EXCEPTIONS === undefined && areas?.DUE_DATE === undefined) return orderAccess;
@@ -8534,10 +8533,10 @@ function wscPaintPermissions(permissions) {
     wscReportsUpdate();
   }
   if (areas.SC !== true) window.wscCloseQuickCheck?.();
-  const canUsePost = areas.POSTAGE_QUOTES === true || areas.SHOPIFY_INVOICES === true;
   const canUseBatchOrders = wscFunctionAllowed(areas, 'BATCH_ORDERS');
   const canUseBackOrders = wscFunctionAllowed(areas, 'BACK_ORDERS');
-  const canUseOffice = wscFunctionAllowed(areas, 'OFFICE_MANAGER');
+  const canUsePost = canUseBatchOrders || areas.POSTAGE_QUOTES === true || areas.SHOPIFY_INVOICES === true;
+  const canUseOffice = canUseBackOrders || wscFunctionAllowed(areas, 'EXCEPTIONS') || wscFunctionAllowed(areas, 'DUE_DATE');
   document.getElementById('wscPostButton').hidden = !canUsePost;
   document.getElementById('wscOfficeManagerButton').hidden = !canUseOffice;
   const invoice=document.getElementById('wscShopifyInvoiceScreen');
@@ -11507,7 +11506,7 @@ window.wscOpenPostageQuotes=async()=>{
  if(batchFrame)batchFrame.addEventListener('load',tidyBatchNavigation);
  window.wscHideBatchOrders=()=>{const s=screen();if(s)s.hidden=true;if(permissionTimer!==null){clearInterval(permissionTimer);permissionTimer=null;}};
  window.wscClearBatchOrders=()=>{window.wscHideBatchOrders();const f=frame();if(f)f.removeAttribute('src');batchUser='';};
- window.wscCloseBatchOrders=()=>wscCloseManager('office');
+ window.wscCloseBatchOrders=()=>wscCloseManager('post');
  window.wscOpenBatchOrders=async()=>{
   if(opening)return;opening=true;
   try{
