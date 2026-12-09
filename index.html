@@ -1124,6 +1124,13 @@ input[type="reset"]:disabled,
         <p style="opacity:.7;">🚚 DL – Delivery: QuickBooks not available</p>
         <p style="opacity:.7;">📅 Check Dates: QuickBooks not available</p>
         </div></details>
+        <details id="wscQBConnectionControls" class="wsc-admin-section" hidden><summary>QuickBooks connection</summary>
+          <div class="wsc-admin-section-body">
+            <button id="wscQBConnectionConnect" type="button">Connect or reconnect QuickBooks</button>
+            <button id="wscQBConnectionDisconnect" type="button">Disconnect QuickBooks</button>
+            <p id="wscQBConnectionStatus" role="status" aria-live="polite"></p>
+          </div>
+        </details>
         <details class="wsc-admin-section"><summary>Cancel unresolved ST / SC / DL / TR report</summary>
         <div class="wsc-admin-section-body">
         <p style="font-size:13px;">Administrator only. Cancelling preserves count history and records an audit entry. Reports already submitted to QuickBooks cannot be cancelled. This cannot be undone.</p>
@@ -2031,7 +2038,7 @@ function validateTradeShowFields() {
   
 <script>
 // Keep version.txt in sync with this version so installed apps can pick up releases.
-const WSC_VERSION = "2.0.3";
+const WSC_VERSION = "2.0.4";
 let scanner = null;
 let lookupInProgress = false;
 const productCache = new Map();
@@ -8522,6 +8529,7 @@ async function wscConfirmStockQBReviewResolved(number) {
 // End shared Live QuickBooks UI.
 
 function wscPaintPermissions(permissions) {
+  document.getElementById('wscQBConnectionControls').hidden = permissions?.admin !== true;
   window.wscPdfAdminRefreshAccess?.();
   window.wscPaintMailbox?.();
   const cog = document.getElementById("wscAdminCog");
@@ -8650,6 +8658,46 @@ async function wscOpenAdmin() {
     status.textContent="Settings shared across devices";
   }catch(e){status.textContent=e.message;}
 }
+async function wscManageQBConnection(operation) {
+  const adminEmail = () => {
+    const email = String(window.getCurrentStaffEmail?.() || '').trim().toLowerCase();
+    return window.wscHasUnlockedSession?.() && wscPermissions?.admin === true &&
+      wscPermissionEmail === email && document.getElementById('wscAdminPanel').style.display === 'block' ? email : '';
+  };
+  const email = adminEmail();
+  const connect = document.getElementById('wscQBConnectionConnect');
+  const disconnect = document.getElementById('wscQBConnectionDisconnect');
+  const status = document.getElementById('wscQBConnectionStatus');
+  if (!email || connect.disabled) return;
+  if (operation === 'disconnect' && !window.confirm('Disconnect WSC from QuickBooks for everyone? QuickBooks reports, submissions and scheduled syncs will stop until an administrator reconnects.')) return;
+  connect.disabled = disconnect.disabled = true;
+  status.textContent = operation === 'connect' ? 'Opening Intuit…' : 'Disconnecting QuickBooks…';
+  try {
+    const response = await wscAdminRequest('getWSCPermissions', {quickBooksConnectionRequest: {operation}}, 35_000);
+    if (adminEmail() !== email) return;
+    const result = response.quickBooksConnection;
+    if (operation === 'connect') {
+      const url = new URL(result?.authorizationUrl || '', location.href);
+      if (url.origin !== 'https://appcenter.intuit.com' || url.username || url.password ||
+          !/^\/connect\/oauth2\/?$/.test(url.pathname) || !url.searchParams.get('state')) {
+        throw new Error('The QuickBooks authorisation link is unavailable.');
+      }
+      location.assign(url.href);
+    } else if (result?.disconnected === true) {
+      status.textContent = 'WSC is disconnected from QuickBooks.';
+    } else {
+      throw new Error('WSC could not confirm the disconnection.');
+    }
+  } catch (error) {
+    if (adminEmail() === email) status.textContent = error.message || 'WSC could not confirm the connection change.';
+  } finally {
+    connect.disabled = disconnect.disabled = false;
+    if (adminEmail() !== email) status.textContent = '';
+  }
+}
+document.getElementById('wscQBConnectionConnect').addEventListener('click', () => wscManageQBConnection('connect'));
+document.getElementById('wscQBConnectionDisconnect').addEventListener('click', () => wscManageQBConnection('disconnect'));
+
 async function wscResetStaffPassword() {
   const select=document.getElementById("wscResetStaffSelect");
   const button=document.getElementById("wscResetStaffButton");
