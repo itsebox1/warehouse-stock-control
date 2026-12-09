@@ -217,6 +217,11 @@
     return {GY: 'GGY', JE: 'JEY', IM: 'IMN'}[postcode.slice(0, 2)] || 'GBR';
   }
 
+  function countryCode2(value) {
+    const long = countryCode(value);
+    return isoCountries.find(pair => pair.slice(2) === long)?.slice(0, 2) || '';
+  }
+
   async function lookupParcelPrices(queries, request, beforeParcel) {
     const prices = new Map();
     const results = [];
@@ -230,5 +235,5 @@
   }
 
   root.WSCPacking = Object.freeze({types, labels, guides, dimensions, maxBoxes, goodsWeight, contents,
-    suggest, suggestFormat, product, countryCode, countryFromPostcode, isUK, lookupParcelPrices});
+    suggest, suggestFormat, product, countryCode, countryCode2, countryFromPostcode, isUK, lookupParcelPrices});
 })(window);

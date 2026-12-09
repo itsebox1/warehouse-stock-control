@@ -971,9 +971,23 @@ input[type="reset"]:disabled,
    <p id="wscPQLiveStatus" class="section-tip" role="status">Enter parcel details, choose a format and get live prices.</p>
   </div>
   <div id="wscPQFedexFields" hidden>
-   <p><a id="wscPQFedexLink" href="https://www.fedex.com/en-gb/online/rating.html" target="_blank" rel="noopener">Get a quote from FedEx ↗</a></p>
-   <p class="section-tip">Enter the FedEx price for the whole shipment in pounds, including all boxes.</p>
    <div class="grid two">
+    <div><label for="wscPQFedexDate">Despatch date</label><input id="wscPQFedexDate" type="date" required></div>
+    <div><label for="wscPQFedexCity">Destination town or city <span class="hint">(if no postcode)</span></label><input id="wscPQFedexCity" maxlength="80" autocomplete="address-level2"></div>
+    <div id="wscPQFedexRegionWrap" hidden><label for="wscPQFedexRegion">State or province code</label><input id="wscPQFedexRegion" maxlength="2" autocomplete="address-level1" placeholder="Two letters"></div>
+   </div>
+   <button id="wscPQFetchFedex" class="primary" type="button">Find FedEx rates</button>
+   <small>Estimates use commercial delivery and regular collection. Special handling and import costs are extra where applicable.</small>
+   <p id="wscPQFedexStatus" class="section-tip" role="status" aria-live="polite"></p>
+   <div id="wscPQFedexOptions" hidden>
+    <label for="wscPQFedexRates">FedEx rates for this shipment</label>
+    <select id="wscPQFedexRates"></select>
+   </div>
+   <p><a id="wscPQFedexLink" href="https://www.fedex.com/en-gb/online/rating.html" target="_blank" rel="noopener">Check last-minute offers on FedEx ↗</a></p>
+   <p id="wscPQFedexFreight" hidden><a href="https://www.fedex.com/en-gb/shipping-tools/freight-quote.html" target="_blank" rel="noopener">Request a last-minute freight quote ↗</a></p>
+   <button class="secondary" id="wscPQCopyFedexDetails" type="button">Copy shipment details for FedEx</button>
+   <p class="section-tip">Sign in to FedEx with the account used for Shopify and use the same despatch date. To use a lower offer, select “Enter a price from FedEx” if rates are listed, then enter the total for all boxes.</p>
+   <div id="wscPQFedexManual" class="grid two">
     <div><label for="wscPQFedexPrice">FedEx shipment total (£)</label><div class="cost-field"><span>£</span><input id="wscPQFedexPrice" type="number" min="0" step="0.01" placeholder="0.00" inputmode="decimal"></div></div>
     <div><label for="wscPQFedexService">FedEx service <span class="hint">(optional)</span></label><input id="wscPQFedexService" type="text" placeholder="Service on the FedEx quote"></div>
    </div>
@@ -991,7 +1005,7 @@ input[type="reset"]:disabled,
   </div>
   <p class="summary-dest" id="wscPQSummaryDest">—</p>
  <div class="estimate"><span>ESTIMATED POSTAGE</span><strong id="wscPQPostageDisplay">—</strong><p id="wscPQServiceDisplay">Complete the delivery details</p></div>
- <dl class="breakdown"><div><dt>Destination address</dt><dd id="wscPQSummaryAddress">—</dd></div><div><dt>Packaging</dt><dd id="wscPQSummaryBox">—</dd></div><div><dt>Parcel dimensions</dt><dd id="wscPQSummaryDimensions" class="parcel-summary">—</dd></div><div><dt>Packed weight</dt><dd id="wscPQSummaryWeight" class="parcel-summary">—</dd></div><div><dt>Packaging cost</dt><dd id="wscPQSummaryPacking">—</dd></div><div><dt id="wscPQSummaryMarkupLabel">Uplift</dt><dd id="wscPQSummaryMarkup">—</dd></div><div class="total"><dt>Suggested charge</dt><dd id="wscPQChargeDisplay">—</dd></div></dl>
+ <dl class="breakdown"><div id="wscPQSummaryDespatch" hidden><dt>Despatch date</dt><dd id="wscPQSummaryDespatchDate">—</dd></div><div><dt>Destination address</dt><dd id="wscPQSummaryAddress">—</dd></div><div><dt>Packaging</dt><dd id="wscPQSummaryBox">—</dd></div><div><dt>Parcel dimensions</dt><dd id="wscPQSummaryDimensions" class="parcel-summary">—</dd></div><div><dt>Packed weight</dt><dd id="wscPQSummaryWeight" class="parcel-summary">—</dd></div><div><dt>Packaging cost</dt><dd id="wscPQSummaryPacking">—</dd></div><div><dt id="wscPQSummaryMarkupLabel">Uplift</dt><dd id="wscPQSummaryMarkup">—</dd></div><div class="total"><dt>Suggested charge</dt><dd id="wscPQChargeDisplay">—</dd></div></dl>
  <p id="wscPQQuoteNotice" class="notice" role="status">—</p>
  <div class="actions"><button class="primary" type="button" id="wscPQCopyQuote">Copy quote</button><button class="secondary" type="button" id="wscPQPrintQuote">Print / save PDF</button></div>
  <a id="wscPQCarrierLink" class="quiet" href="https://send.royalmail.com/" target="_blank" rel="noopener">Check price with Royal Mail ↗</a><div id="wscPQActionMessage" class="hint" role="status" style="text-align:center;margin-top:8px"></div>
@@ -999,7 +1013,7 @@ input[type="reset"]:disabled,
  <div class="wizard-navigation" aria-label="Quote steps"><button type="button" class="secondary" id="wscPQStepBack" hidden>← Back</button><button type="button" class="primary" id="wscPQStepNext">Next →</button></div>
     </form>
     <dialog id="wscPQPdfDialog" aria-labelledby="wscPQPdfTitle"><h3 id="wscPQPdfTitle">Choose a quote</h3><p>Select the details to include in your PDF.</p><div class="pdf-options"><button class="primary" id="wscPQPrintInternal" type="button">In-house quote — all details</button><button class="primary" id="wscPQPrintCustomer" type="button">Customer quote — address, parcel and price</button><button class="secondary" id="wscPQPrintCancel" type="button">Cancel</button></div></dialog>
-    <p class="pqp-footer">No orders or labels are created. Confirm the parcel and contents with Royal Mail.</p>
+    <p class="pqp-footer">Confirm the parcel details and contents with your chosen carrier before booking.</p>
   </section>
   <section id="wscShopifyInvoiceScreen" data-wsc-home-view="shopify" hidden aria-labelledby="wscShopifyInvoiceHeading">
     <button data-wsc-back type="button" onclick="wscCloseShopifyInvoices()" style="width:100%">← Home</button>
@@ -2073,7 +2087,7 @@ function validateTradeShowFields() {
   
 <script>
 // Keep version.txt in sync with this version so installed apps can pick up releases.
-const WSC_VERSION = "2.0.8";
+const WSC_VERSION = "2.0.9";
 let scanner = null;
 let lookupInProgress = false;
 const productCache = new Map();
@@ -8049,6 +8063,13 @@ async function wscAdminRequest(action, extra={}, timeoutMs) {
   }
   return result;
 }
+window.wscFedexRates = async function(shipment) {
+  const result = await wscAdminRequest('getWSCPermissions', {fedexQuoteRequest: shipment}, 35_000);
+  if (typeof result.fedexQuote?.configured !== 'boolean' || !Array.isArray(result.fedexQuote.rates)) {
+    throw new Error('WSC could not retrieve FedEx rates. Try again or check the price on FedEx.');
+  }
+  return result.fedexQuote;
+};
 function wscUpdateCancelReportPreview() {
   const type = document.querySelector('input[name="wscCancelType"]:checked')?.value || "ST";
   const digits = document.getElementById("wscCancelReportNumber")?.value || "";
@@ -9921,7 +9942,7 @@ if ('serviceWorker' in navigator) {
   });
 }
 </script>
-<script src="./wsc-packing.js?v=20261112-parcels"></script>
+<script src="./wsc-packing.js?v=20261209-fedex"></script>
 <section id="wscPostagePrint" aria-label="Printable postage quotation"><div id="wscPQPrintCustomerGreeting" hidden><p id="wscPQPrintGreeting"></p><p>Here is your quotation for the following:</p></div><h1 id="wscPQPrintHeading">WSC — Postage Quote</h1><p id="wscPQPrintIntro">Estimate only. Confirm the price and service with the carrier.</p><table id="wscPQPrintTable"></table><p id="wscPQPrintFooter">Check dimensions, contents and carrier acceptance.</p></section>
 <script>
 (function(){
@@ -9938,7 +9959,9 @@ const formatLabels = {Letter:'Letter', LargeLetter:'Large letter', SmallParcel:'
   MediumParcel:'Medium parcel', LargeParcel:'Large parcel'};
 const estimateNote = 'Estimated from the PandP guide using the upper goods weight plus a carton and packing allowance.';
 let currentQuote = null, plannedParcels = [], packingEdited = false;
-let fedexShipmentKey = '';
+let fedexShipmentKey = '', fedexRequest = 0, fedexPending = false, fedexRates = [];
+const londonDate = new Intl.DateTimeFormat('en-GB', {day:'2-digit', month:'2-digit', year:'numeric', timeZone:'Europe/London'});
+const fedexDateLabel = new Intl.DateTimeFormat('en-GB', {day:'numeric', month:'short', year:'numeric', timeZone:'UTC'});
 let autoSuggestionSignature = null, autoFormatSignature = null;
 let liveResults = [], liveSignature = '', liveRequestSerial = 0, liveBusy = false;
 let liveExpiresAt = 0, liveExpiryTimer = null;
@@ -10556,12 +10579,110 @@ function quoteParcels() {
 }
 function hasSize(parcel) { return parcel.dimensions.every(n => clean(n) && n > 0); }
 function hasWeight(parcel) { return clean(parcel.weight) && parcel.weight > 0; }
-function fedexQuote() {
-  const name = $('fedexService').value.trim();
+function ukToday() { return londonDate.format(new Date()).split('/').reverse().join('-'); }
+function validFedexDate() {
+  const date = $('fedexDate');
+  return Number.isFinite(date.valueAsNumber) && date.value >= ukToday();
+}
+function resetFedexRates() {
+  fedexRequest++;
+  fedexPending = false;
+  fedexRates = [];
+  $('fetchFedex').disabled = false;
+  $('fedexOptions').hidden = true;
+  $('fedexRates').replaceChildren();
+  $('fedexStatus').textContent = '';
+}
+function fedexRequestDetails() {
+  const countryCode = packingGuide.countryCode2(destinationCode());
   return {
-    price: num('fedexPrice'),
+    despatchDate: $('fedexDate').value, countryCode, postcode: $('postcode').value.trim(), city: $('fedexCity').value.trim(),
+    stateOrProvinceCode: countryCode === 'PR' ? 'PR' : ['US','CA'].includes(countryCode) ? $('fedexRegion').value.trim().toUpperCase() : '',
+    parcels: quoteParcels().map(parcel => ({weight:parcel.weight, dimensions:[...parcel.dimensions]}))
+  };
+}
+function fedexInputError(details) {
+  if (!validFedexDate()) return 'Choose today or a future despatch date.';
+  if ($('fedexDate').valueAsNumber > Date.parse(ukToday()) + 10 * 86400000) return 'FedEx can return rates up to ten days ahead. Choose an earlier date or enter a price supplied by FedEx.';
+  if (!details.countryCode) return 'Choose a recognised destination in step 3.';
+  if (!details.postcode && !details.city) return 'Enter the destination postcode in step 3, or the destination town or city here.';
+  if (!details.parcels.every(parcel => hasSize(parcel) && hasWeight(parcel))) return 'Enter the dimensions and packed weight of every box.';
+  if (['US','CA'].includes(details.countryCode) && !/^[A-Z]{2}$/.test(details.stateOrProvinceCode)) return 'Enter the two-letter state or province code.';
+  return '';
+}
+function selectedFedexRate() {
+  const value = $('fedexRates').value;
+  return value === '' ? null : fedexRates[Number(value)];
+}
+async function findFedexRates() {
+  if (fedexPending) return;
+  update();
+  const request = fedexRequestDetails(), problem = fedexInputError(request);
+  const status = $('fedexStatus');
+  if (problem) { status.textContent = problem; return; }
+  resetFedexRates();
+  update();
+  const unavailable = 'Live FedEx pricing is not connected to WSC. Check offers on FedEx and enter the shipment total below.';
+  if (typeof window.wscFedexRates !== 'function') { status.textContent = unavailable; return; }
+  const serial = fedexRequest, email = String(window.getCurrentStaffEmail?.() || '');
+  const current = () => serial === fedexRequest && email === String(window.getCurrentStaffEmail?.() || '') &&
+    !document.getElementById('wscPostageScreen').hidden && !document.getElementById('wscPQFedexFields').hidden;
+  fedexPending = true;
+  $('fetchFedex').disabled = true;
+  status.textContent = 'Checking FedEx services and prices for ' + fedexDateLabel.format($('fedexDate').valueAsNumber) + '…';
+  try {
+    const result = await window.wscFedexRates(request);
+    if (!current()) return;
+    if (result?.configured === false) { status.textContent = unavailable; return; }
+    if (!Array.isArray(result?.rates)) throw new Error('FedEx returned an incomplete response.');
+    fedexRates = result.rates.filter(rate => rate && typeof rate.service === 'string' && rate.service.trim() &&
+      clean(rate.price) && rate.currency === 'GBP').sort((a,b) => a.price - b.price);
+    if (!fedexRates.length) {
+      status.textContent = 'No GBP rates were returned for this shipment. Check the date and address, or get a quote on FedEx.';
+      return;
+    }
+    const options = fedexRates.map((rate, index) => {
+      const promotion = rate.rateType === 'INCENTIVE' ? ' · Promotional rate' : '';
+      return new Option(money(rate.price) + ' — ' + rate.service + promotion, String(index));
+    });
+    $('fedexRates').replaceChildren(...options, new Option('Enter a price from FedEx', ''));
+    $('fedexOptions').hidden = false;
+    status.textContent = (result.incentiveUnavailable ? 'FedEx returned account rates only. Promotional pricing was unavailable. ' : '') +
+      'Lowest returned price selected. Check FedEx for any additional last-minute offers.';
+  } catch (error) {
+    if (current()) status.textContent = (error?.message || 'FedEx could not return rates.') + ' You can check offers on FedEx and enter a price.';
+  } finally {
+    if (serial === fedexRequest) {
+      fedexPending = false;
+      $('fetchFedex').disabled = false;
+      update();
+    }
+  }
+}
+async function copyFedexDetails() {
+  const details = fedexRequestDetails();
+  if (!validFedexDate() || !countryName() || !details.parcels.every(parcel => hasSize(parcel) && hasWeight(parcel))) {
+    $('fedexStatus').textContent = 'Enter the despatch date, destination and measurements for every box before copying.';
+    return;
+  }
+  const total = details.parcels.reduce((sum, parcel) => sum + parcel.weight, 0);
+  const lines = ['Despatch date: ' + fedexDateLabel.format($('fedexDate').valueAsNumber),
+    'From: Salisbury, SP3 5DU, United Kingdom',
+    'Destination: ' + [details.city, details.stateOrProvinceCode, details.postcode, countryName()].filter(Boolean).join(', '),
+    'Shipment: ' + shipmentWeightLabel(details.parcels, total),
+    ...details.parcels.map((p,i) => 'Box ' + (i+1) + ': ' + kilo(p.weight) + ' kg · ' + p.dimensions.join(' × ') + ' cm')];
+  try {
+    await navigator.clipboard.writeText(lines.join('\n'));
+    $('fedexStatus').textContent = 'Despatch date and parcel details copied.';
+  } catch { $('fedexStatus').textContent = 'Copy is unavailable. Use the date and box details shown in WSC.'; }
+}
+function fedexQuote() {
+  const rate = selectedFedexRate();
+  const name = rate?.service || $('fedexService').value.trim();
+  return {
+    price: rate ? rate.price : num('fedexPrice'),
     service: name && !/^fedex\b/i.test(name) ? 'FedEx ' + name : name || 'FedEx',
-    source: 'FedEx shipment quote entered by staff'
+    source: rate ? (rate.rateType === 'INCENTIVE' ? 'FedEx promotional rate' : 'FedEx rate lookup') : 'FedEx shipment quote entered by staff'
   };
 }
 function parcelHeading(parcel, index) { return 'Box ' + (index + 1) + ' · ' + parcel.name; }
@@ -10887,13 +11008,19 @@ function update() {
   $('manualFields').hidden = !manual;
   $('liveFields').hidden = !live;
   $('fedexFields').hidden = !fedex;
+  $('fedexDate').min = ukToday();
+  $('fedexRegionWrap').hidden = !['USA','CAN'].includes(destinationCode());
+  if (!fedex && fedexPending) resetFedexRates();
   const shipmentKey = JSON.stringify([destinationCode(), countryName(), $('postcode').value.trim(),
-    $('destinationAddress').value.trim(), parcels.map(parcel => [parcel.dimensions, parcel.weight])]);
+    $('destinationAddress').value.trim(), $('fedexDate').value, $('fedexCity').value.trim(), $('fedexRegion').value.trim().toUpperCase(),
+    parcels.map(parcel => [parcel.dimensions, parcel.weight])]);
   if (shipmentKey !== fedexShipmentKey) {
+    resetFedexRates();
     $('fedexPrice').value = '';
     $('fedexService').value = '';
     fedexShipmentKey = shipmentKey;
   }
+  $('fedexManual').hidden = Boolean(selectedFedexRate());
   const carrierLink = $('carrierLink');
   carrierLink.hidden = manual;
   carrierLink.href = fedex ? $('fedexLink').href : 'https://send.royalmail.com/';
@@ -10911,7 +11038,8 @@ function update() {
   if (!country) error = 'Enter a destination.';
   else if (!parcels.every(hasWeight)) error = 'Enter the packed weight for each box.';
   else if (!parcels.every(hasSize)) error = 'Enter the dimensions for each box.';
-  else if (fedex && !clean(quote.price)) error = 'Enter the FedEx price for the whole shipment in step 4.';
+  else if (fedex && !validFedexDate()) error = 'Choose today or a future FedEx despatch date in step 4.';
+  else if (fedex && !clean(quote.price)) error = 'Find a FedEx rate or enter the shipment price in step 4.';
   else if (manual && !clean(quote.price)) error = 'Enter the total postage price.';
   else if (!clean(packing) || !clean(markup)) error = 'Enter a valid packaging cost and percentage.';
   const eligible = !error && clean(quote.price);
@@ -10920,6 +11048,7 @@ function update() {
   const fxError = eligible && fxNeeded && (fx === null || !Number.isFinite(total * fx));
   const charge = !eligible || fxError ? '—' : fxNeeded ? money(total * fx, currency) + ' (' + money(total) + ')' : money(total);
   const weight = parcels.every(hasWeight) ? parcels.reduce((sum, parcel) => sum + parcel.weight, 0) : null;
+  $('fedexFreight').hidden = weight === null || weight <= 68;
   const shipmentWeight = shipmentWeightLabel(parcels, weight);
   $('boxName').hidden = multiple;
   for (const field of document.querySelectorAll('[data-wsc-quote-shipment]')) {
@@ -10938,8 +11067,11 @@ function update() {
   $('summaryMarkup').textContent = eligible ? money(increase) : '—';
   $('postageDisplay').textContent = eligible ? money(quote.price) : '—';
   $('serviceDisplay').textContent = eligible ? quote.service + (quote.band ? ' · ' + quote.band : '') : 'No estimate available';
+  const despatchDate = fedex && validFedexDate() ? fedexDateLabel.format($('fedexDate').valueAsNumber) : '';
+  $('summaryDespatch').hidden = !fedex;
+  $('summaryDespatchDate').textContent = despatchDate || 'Choose a despatch date';
   $('chargeDisplay').textContent = charge;
-  const priceNote = fedex ? 'FedEx price entered for the whole shipment. ' : manual ? 'Price entered manually. ' : live ?
+  const priceNote = fedex ? quote.source + '. ' : manual ? 'Price entered manually. ' : live ?
     'Live Click & Drop cost' + (quote.vatCost === null ? ' (VAT field unavailable). ' : ' · VAT field ' + money(quote.vatCost) + '. ') :
     'Saved reference rates dated 3 November 2026. ';
   const notice = $('quoteNotice');
@@ -10955,7 +11087,7 @@ function update() {
     packageFormats:live ? liveQueries(parcels).map(query => formatLabels[query.packageFormat]) : [],
     postage:quote.price, apiCost:live ? quote.apiCost : null, vatCost:live ? quote.vatCost : null,
     vatTreatment:live ? quote.vatTreatment : 'Not applicable', service:quote.service, parcelServices:quote.parcelServices || [],
-    source:quote.source, sourceMode, packing, markup, increase, total, charge, currency,
+    source:quote.source, sourceMode, despatchDate, packing, markup, increase, total, charge, currency,
     fxDescription:fxNeeded ? describeReferenceRate('GBP', currency, fx, referenceRates.published) : 'Not applicable',
     customerCharge:currency === 'GBP' ? money(total) : money(total * fx, currency)
   } : null;
@@ -10997,6 +11129,7 @@ function parcelRows(q, internal) {
 }
 function inHouseRows(q){return [
  ['Quote date',new Date().toLocaleDateString('en-GB')],['Destination address',fullAddress(q)],
+ ...(q.despatchDate ? [['Despatch date',q.despatchDate]] : []),
  ['Bottles',q.bottles],['Blue kits',q.blueKits],['Large black kits',q.blackKits],['Estimated goods weight',q.goodsWeight],
  ['Packing guide',q.guide],['Guide quantity',q.guideChoice||'Not applicable'],['Packaging',q.box],
  ...parcelRows(q,true),
@@ -11006,7 +11139,7 @@ function inHouseRows(q){return [
  ['Packaging cost',money(q.packing)],['Uplift ('+q.markup+'%)',money(q.increase)],['Quote currency',q.currency],
  ['Exchange rate',q.fxDescription],['Suggested charge',q.charge],['Source',q.source]
  ];}
-function customerRows(q){return [['Destination address',fullAddress(q)],...parcelRows(q,false),...(q.sourceMode === 'fedex' ? [['Service',q.service]] : []),['Price',q.customerCharge]];}
+function customerRows(q){return [['Destination address',fullAddress(q)],...parcelRows(q,false),...(q.despatchDate ? [['Despatch date',q.despatchDate],['Service',q.service]] : []),['Price',q.customerCharge]];}
 function quoteText(){if(!currentQuote)return '';return 'WSC — ESTIMATE ONLY\n'+inHouseRows(currentQuote).map(row=>row[0]+': '+row[1]).join('\n')+'\nConfirm the current price, service and acceptance with the carrier.';}
 function makePrint(kind){const customer=kind==='customer',table=$('printTable');$('printCustomerGreeting').hidden=!customer;if(customer)$('printGreeting').textContent=new Date().getHours()<12?'Good Morning,':'Good Afternoon,';$('printHeading').textContent=customer?'Customer Postage Quote':'WSC — In-house Postage Quote';$('printIntro').hidden=customer;$('printFooter').hidden=customer;table.replaceChildren();for(const [key,text] of (customer?customerRows(currentQuote):inHouseRows(currentQuote))){const row=document.createElement('tr'),label=document.createElement('td'),value=document.createElement('td');label.textContent=key;value.textContent=String(text);row.append(label,value);table.append(row);}}
 let quoteStep=1;
@@ -11020,9 +11153,16 @@ $('autoBox').addEventListener('click',()=>suggestPackaging(true));
 $('destinationAddress').addEventListener('input',()=>{$('addressMessage').hidden=true;});
 $('printInternal').addEventListener('click',()=>printSelectedQuote('internal'));$('printCustomer').addEventListener('click',()=>printSelectedQuote('customer'));$('printCancel').addEventListener('click',()=>closePdfDialog());
 [...quantityFields,'postcode','destinationAddress','otherCountry','packageFormat','liveVatTreatment',
- 'manualPrice','manualService','fedexPrice','fedexService','packingCost','markup'].forEach(id=>{
+ 'manualPrice','manualService','fedexDate','fedexRegion','fedexCity','packingCost','markup'].forEach(id=>{
   $(id).addEventListener('input',update);$(id).addEventListener('change',update);
 });
+$('fetchFedex').addEventListener('click',findFedexRates);
+$('copyFedexDetails').addEventListener('click',copyFedexDetails);
+$('fedexRates').addEventListener('change',update);
+for (const id of ['fedexService','fedexPrice']) {
+  $(id).addEventListener('input',()=>{if(fedexPending) resetFedexRates();update();});
+  $(id).addEventListener('change',update);
+}
 ['destination','otherCountryCode'].forEach(id=>{
  $(id).addEventListener('change',()=>{if(plannedParcels.length && !packingEdited) suggestPackaging(true);else update();});
 });
@@ -11080,7 +11220,7 @@ $('fetchLive').addEventListener('click',fetchLivePrices);$('liveService').addEve
 $('copyQuote').addEventListener('click',async()=>{update();if(!currentQuote){$('actionMessage').textContent='Get a current price before copying.';return;}try{await navigator.clipboard.writeText(quoteText());$('actionMessage').textContent='Quote copied.';}catch(error){$('actionMessage').textContent='Copy was unavailable. Use Print / save PDF instead.';}});$('printQuote').addEventListener('click',()=>{update();if(!currentQuote){$('actionMessage').textContent='Get a current price before printing.';return;}const dialog=$('pdfDialog');if(typeof dialog.showModal==='function')dialog.showModal();else dialog.setAttribute('open','');});
 window.addEventListener('afterprint',()=>document.body.classList.remove('wsc-postage-printing'));
 let permissionTimer=null, opening=false, lastUser='';
-window.wscStopPostagePermissionChecks=()=>{if(permissionTimer!==null){clearInterval(permissionTimer);permissionTimer=null;}};
+window.wscStopPostagePermissionChecks=()=>{if(permissionTimer!==null){clearInterval(permissionTimer);permissionTimer=null;}if(fedexPending)resetFedexRates();};
 window.wscClosePostageQuotes=()=>{closePdfDialog(false);wscCloseManager('post');};
 window.wscOpenPostageQuotes=async()=>{
   if(opening)return;
@@ -11096,6 +11236,8 @@ window.wscOpenPostageQuotes=async()=>{
     wscPermissions=result;wscPermissionEmail=email;wscPaintPermissions(result);
     if(lastUser!==email){
       clearLivePrices('Enter parcel details and get live prices.');
+      resetFedexRates();
+      $('fedexDate').defaultValue=ukToday();
       document.getElementById('wscPostageForm').reset();
       lastUser=email;autoSuggestionSignature=null;autoFormatSignature=null;
       populateDestinations();populateGuide();applyGuide();convert();
