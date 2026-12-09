@@ -64,6 +64,17 @@
 .wsc-attention > .wsc-favourite-toggle[aria-pressed="true"] { -webkit-text-stroke:1px #443500; }
 .wsc-module-header > .wsc-favourite-toggle:focus-visible { outline:2px solid currentColor; outline-offset:-4px; }
 #wscFavourites { margin-top:20px; }
+#reportResults { padding:20px; }
+#reportResults details { margin:15px 0; padding:15px; border:1px solid #ddd; border-radius:8px; }
+#reportResults summary { display:flex; align-items:center; justify-content:space-between; gap:12px; cursor:pointer; font-weight:bold; }
+.wsc-stock-report-label { flex:1; }
+.wsc-stock-report-actions { display:flex; align-items:center; gap:8px; }
+.wsc-stock-report-button { width:auto; padding:8px 14px; border:0; border-radius:6px; background:#244b72; color:white; cursor:pointer; font-weight:bold; }
+#reportResults table { width:100%; border-collapse:collapse; text-align:left; }
+#reportResults thead tr { background:#244b72; color:white; }
+#reportResults tbody tr { border-bottom:1px solid #ddd; }
+#reportResults :is(th, td) { padding:10px; }
+
 :is(#wscExceptionsScreen,#wscDueDateScreen) { color:#213146; }
 .wsc-exceptions-tools { display:flex; align-items:center; justify-content:space-between; gap:12px; font-weight:bold; }
 :is(#wscExceptionsScreen,#wscDueDateScreen) .wsc-exception-actions { display:flex; flex-wrap:wrap; gap:8px; }
@@ -1827,6 +1838,25 @@ function validateTradeShowFields() {
     ← Home
   </button>
 
+  <template id="wscStockReportCardTemplate">
+    <details>
+      <summary>
+        <span class="wsc-stock-report-label"></span>
+        <span class="wsc-stock-report-actions"></span>
+      </summary>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead><tr>
+            <th scope="col">SKU</th><th scope="col">Product</th><th scope="col">QB Stock</th>
+            <th scope="col">Actual</th><th scope="col">Difference</th><th scope="col">Counted By</th>
+            <th scope="col">Date</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </details>
+  </template>
+
   <h2 id="reportOptionsTitle"></h2>
 
   <!-- ST layout: creation action above report search, preserving its original handler and ID. -->
@@ -2029,7 +2059,7 @@ function validateTradeShowFields() {
   
 <script>
 // Keep version.txt in sync with this version so installed apps can pick up releases.
-const WSC_VERSION = "2.0.5";
+const WSC_VERSION = "2.0.6";
 let scanner = null;
 let lookupInProgress = false;
 const productCache = new Map();
@@ -7540,7 +7570,75 @@ function updateReportSearchMode() {
     mode === "date" ? "block" : "none";
 }
 
+function wscStockReportCard(type, number, records, session, inProgress) {
+  const card = document.getElementById('wscStockReportCardTemplate').content.firstElementChild.cloneNode(true);
+  card.dataset.reportNumber = number;
+  const period = session?.stockTakePeriod;
+  const quarters = { March: 'First', June: 'Second', September: 'Third', December: 'Fourth' };
+  const periodLabel = Object.hasOwn(quarters, period) ? quarters[period] + ' Quarter (' + period + ')' : period;
+  card.querySelector('.wsc-stock-report-label').textContent =
+    number + (periodLabel ? ' — ' + periodLabel : '') + ' — ' + records.length + ' products';
+
+  const actions = card.querySelector('.wsc-stock-report-actions');
+  function addAction(label, onClick) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = label;
+    button.className = 'wsc-stock-report-button';
+    button.addEventListener('click', event => {
+      event.preventDefault();
+      event.stopPropagation();
+      onClick();
+    });
+    actions.append(button);
+    return button;
+  }
+
+  actions.append(wscMakePrintPdfButton(number));
+  const view = addAction('View', () => { card.open = !card.open; });
+  card.addEventListener('toggle', () => { view.textContent = card.open ? 'Close' : 'View'; });
+
+  const committed = session?.committedToQB === true;
+  if (String(session?.status || '').trim().toLowerCase() === 'cancelled') {
+    const reason = session.cancellationReason || 'No cancellation reason recorded.';
+    const cancelled = addAction('Cancelled', () =>
+      window.showWSCMessage('Cancelled — ' + escapeHtml(number), escapeHtml(reason)));
+    cancelled.style.background = '#777';
+  } else if (inProgress) {
+    const resume = addAction('In Progress — Resume Stock Take', () => showStockScreen());
+    resume.style.background = '#f0ad4e';
+  } else {
+    addAction('✉ Email PDF', () => window.emailStockReport(number));
+    const qb = addAction(type === 'SC' ? 'SC — Checking QB Status' :
+      (committed ? 'Committed to QB' : 'QB Submissions Disabled'), () => {
+      if (type === 'SC') window.confirmStockCountQuickBooksCommit(number);
+      else window.confirmQuickBooksCommit(number);
+    });
+    qb.id = 'qb-' + number;
+    qb.disabled = true;
+    qb.title = type === 'SC' ? 'Checking SC QuickBooks status before enabling submission' :
+      (committed ? 'Already submitted to QuickBooks' : '');
+    qb.style.background = committed ? '#28a745' : '#777';
+    qb.style.cursor = 'not-allowed';
+  }
+  if (committed) {
+    const finalPdf = addAction('📄 Final PDF', () => window.openFinalPdf(number));
+    finalPdf.style.background = '#e58a20';
+    finalPdf.style.marginLeft = '8px';
+  }
+
+  const tbody = card.querySelector('tbody');
+  for (const record of records) {
+    const row = tbody.insertRow();
+    for (const field of ['sku', 'productName', 'qbStock', 'actualQty', 'difference', 'countedBy', 'date']) {
+      row.insertCell().textContent = record[field] ?? '';
+    }
+  }
+  return card;
+}
+
 async function generateStockReport() {
+  const reportType = selectedReportType;
   startGlobeLoading();
   const reportGlobe = document.querySelector(".report-globe");
 if (reportGlobe) {
@@ -7554,7 +7652,7 @@ if (reportBackButton) {
 }
 
  const searchBy =
-  selectedReportType === "ST"
+  reportType === "ST"
     ? (document.querySelector('input[name="stSearchMode"]:checked')?.value || "number")
     : (document.querySelector('input[name="scSearchMode"]:checked')?.value || "date");
 
@@ -7570,7 +7668,7 @@ const stNumberInput =
   document.getElementById("stReportNumber").value.trim();
 
 const stReportNumber =
-  selectedReportType === "ST" &&
+  reportType === "ST" &&
   searchBy === "number" &&
   stNumberInput
     ? "ST-" + stNumberInput.replace(/^ST-/i, "")
@@ -7579,13 +7677,13 @@ const stReportNumber =
   document.getElementById("scReportNumber").value.trim();
 
 const scReportNumber =
-  selectedReportType === "SC" &&
+  reportType === "SC" &&
   searchBy === "number" &&
   scNumberInput
     ? "SC-" + scNumberInput.replace(/^SC-/i, "")
     : "";
 
-  if (selectedReportType === "ST" && searchBy === "number" &&
+  if (reportType === "ST" && searchBy === "number" &&
     !document.getElementById("stReportNumber").value.trim()) {
   window.showWSCMessage("Report Search", "Please enter a Stock Take number.");
   stopGlobeLoading();
@@ -7595,7 +7693,7 @@ const scReportNumber =
   return;
 }
 
-if (selectedReportType === "SC" &&
+if (reportType === "SC" &&
     searchBy === "number" &&
     !scNumberInput) {
   window.showWSCMessage("Report Search", "Please enter a Stock Count number.");
@@ -7663,7 +7761,7 @@ const REPORT_WORKER_URL =
   "https://warehouse-stock-reports.tmerry.workers.dev";
   const idToken = await window.getCurrentStaffToken();
   console.log("SENDING TO WORKER:", {
-  selectedReportType,
+  reportType,
   searchBy,
   stReportNumber
 });
@@ -7675,7 +7773,7 @@ const REPORT_WORKER_URL =
   },
   body: JSON.stringify({
   action: "getStockReport",
-  countType: selectedReportType,
+  countType: reportType,
   searchBy: searchBy,
   dateFrom: dateFrom,
   dateTo: dateTo,
@@ -7691,7 +7789,7 @@ const report = await response.json();
 let closedStockTakes = null;
 let openStockTakes = null;
 
-if (selectedReportType === "ST") {
+if (reportType === "ST") {
   
   let openSessionsResponse = await fetch(REPORT_WORKER_URL, {
   method: "POST",
@@ -7806,9 +7904,9 @@ document.getElementById("reportResults")?.remove();
 
 window.currentStockReport = report;
   
-const reportGroups = {};
+const reportGroups = Object.create(null);
 if (
-  selectedReportType === "ST" &&
+  reportType === "ST" &&
   searchBy === "number"
 ) {
   const finishedStockTake = closedStockTakes?.stockTakes?.find(
@@ -7829,7 +7927,7 @@ if (
 }
 
 if (
-  selectedReportType === "ST" &&
+  reportType === "ST" &&
   searchBy === "date"
 ) {
   const fromDate = new Date(dateFrom + "T00:00:00");
@@ -7863,156 +7961,26 @@ report.records.forEach(record => {
   reportGroups[reportNumber].push(record);
 });
 
-document.getElementById("reportOptionsScreen").insertAdjacentHTML(
-  "beforeend",
-`<div id="reportResults" style="padding:20px;">
-  <h2>${selectedReportType} — Stock Report</h2>
-  <p>${report.records.length} records found.</p>
-
-  ${Object.entries(reportGroups).map(([reportNumber, records]) => {
-  const stockTake = selectedReportType === "ST"
-  ? (
-      closedStockTakes?.stockTakes?.find(
-        item => item.reportNumber === reportNumber
-      ) ||
-      openStockTakes?.stockTakes?.find(
-        item => item.reportNumber === reportNumber
-      ) ||
-      null
-    )
-  : null;
-
-  const isCancelled = String(stockTake?.status || "").trim().toLowerCase() === "cancelled";
-  const cancellationReason = String(stockTake?.cancellationReason || "No cancellation reason recorded.");
-  const committedToQB = stockTake?.committedToQB === true;
-    
-  const inProgressStockTake = selectedReportType === "ST" && openStockTakes
-  ? openStockTakes.stockTakes?.find(item => item.reportNumber === reportNumber)
-  : null;
-
-  const periodLabels = {
-  March: "First Quarter (March)",
-  June: "Second Quarter (June)",
-  September: "Third Quarter (September)",
-  December: "Fourth Quarter (December)"
-};
-
-const stockTakePeriodLabel =
-  stockTake?.stockTakePeriod
-    ? periodLabels[stockTake.stockTakePeriod] || stockTake.stockTakePeriod
-    : "";  
-const isInProgress = !!inProgressStockTake;
-  
-  return `
-
-  <details data-report-number="${escapeHtml(reportNumber)}" style="margin:15px 0; padding:15px; border:1px solid #ddd; border-radius:8px;">
-  <summary style="cursor:pointer; font-weight:bold; display:flex; align-items:center; justify-content:space-between; gap:12px;">
-
-  <span style="flex:1;">
-    ${reportNumber}${stockTakePeriodLabel ? ` — ${stockTakePeriodLabel}` : ""} — ${records.length} products
-  </span>
-
-  <span style="display:flex; gap:8px; align-items:center;">
-    <button type="button" class="wscPrintReport" onclick="event.preventDefault();event.stopPropagation();wscPrintReportPdf(this.closest('details').dataset.reportNumber,this)" style="width:auto;padding:8px 12px;">🖨 Print PDF</button>
-    <button
-      type="button"
-      onclick="event.preventDefault(); event.stopPropagation(); this.closest('details').open = !this.closest('details').open; this.textContent = this.closest('details').open ? 'Close' : 'View';"
-      style="width:auto; background:#244b72; color:white; border:0; border-radius:6px; padding:8px 14px; cursor:pointer; font-weight:bold;"
-    >View</button>
-
-    ${isCancelled ? `
-  <button
-    type="button"
-    onclick="event.preventDefault(); event.stopPropagation(); window.showWSCMessage('Cancelled — ${reportNumber}', decodeURIComponent('${encodeURIComponent(cancellationReason).replace(/'/g, "%27")}'));"
-    style="width:auto; background:#777; color:white; border:0; border-radius:6px; padding:8px 14px; cursor:pointer; font-weight:bold;"
-  >Cancelled</button>
-` : isInProgress ? `
-  <button
-    type="button"
-    onclick="event.preventDefault(); event.stopPropagation(); showStockScreen();"
-    style="width:auto; background:#f0ad4e; color:white; border:0; border-radius:6px; padding:8px 14px; cursor:pointer; font-weight:bold;"
-  >In Progress — Resume Stock Take</button>
-` : `
-  <button
-    type="button"
-    onclick="event.preventDefault(); event.stopPropagation(); emailStockReport('${reportNumber}');"
-    style="width:auto; background:#244b72; color:white; border:0; border-radius:6px; padding:8px 14px; cursor:pointer; font-weight:bold;"
-  >✉ Email PDF</button>
-
-
-  ${selectedReportType === "SC" ? `
-  <button
-    type="button"
-    id="qb-${reportNumber}"
-    disabled
-    title="Checking SC QuickBooks status before enabling submission"
-    onclick="event.preventDefault(); event.stopPropagation(); window.confirmStockCountQuickBooksCommit('${reportNumber}');"
-    style="width:auto; background:#777; color:white; border:0; border-radius:6px; padding:8px 14px; cursor:not-allowed; font-weight:bold;"
-  >SC — Checking QB Status</button>
-  ` : `
-  <button
-    type="button"
-    id="qb-${reportNumber}"
-    onclick="event.preventDefault(); event.stopPropagation(); confirmQuickBooksCommit('${reportNumber}');"
-    ${committedToQB ? 'disabled title="Already submitted to QuickBooks"' : 'disabled'}
-    style="width:auto; background:${committedToQB ? '#28a745' : '#777'}; color:white; border:0; border-radius:6px; padding:8px 14px; cursor:not-allowed; font-weight:bold;"
-  >${committedToQB ? 'Committed to QB' : 'QB Submissions Disabled'}</button>
-  `}
-`}
-${committedToQB ? `
-  <button
-    type="button"
-    onclick="event.preventDefault(); event.stopPropagation(); openFinalPdf('${reportNumber}');"
-    style="background:#e58a20; color:white; border:0; border-radius:6px; padding:8px 14px; cursor:pointer; font-weight:bold; margin-left:8px;"
-  >📄 Final PDF</button>
-` : ""}
-
-  </span>
-
-</summary>
-
-    <div style="overflow-x:auto;">
-      <table style="width:100%; border-collapse:collapse; text-align:left;">
-        <thead>
-          <tr style="background:#244b72; color:white;">
-            <th style="padding:10px;">SKU</th>
-            <th style="padding:10px;">Product</th>
-            <th style="padding:10px;">QB Stock</th>
-            <th style="padding:10px;">Actual</th>
-            <th style="padding:10px;">Difference</th>
-            <th style="padding:10px;">Counted By</th>
-            <th style="padding:10px;">Date</th>
-          </tr>
-        </thead>
-
-        <tbody>
-          ${records.map(r => `
-            <tr style="border-bottom:1px solid #ddd;">
-              <td style="padding:10px;">${r.sku}</td>
-              <td style="padding:10px;">${r.productName}</td>
-              <td style="padding:10px;">${r.qbStock}</td>
-              <td style="padding:10px;">${r.actualQty}</td>
-              <td style="padding:10px;">${r.difference}</td>
-              <td style="padding:10px;">${r.countedBy}</td>
-              <td style="padding:10px;">${r.date}</td>
-            </tr>
-          `).join("")}
-        </tbody>
-      </table>
-    </div>
-
-  </details>
-`}).join("")}
-</div>
-  
-`);
+const results = document.createElement('div');
+results.id = 'reportResults';
+const heading = document.createElement('h2');
+heading.textContent = reportType + ' — Stock Report';
+const count = document.createElement('p');
+count.textContent = report.records.length + ' records found.';
+results.append(heading, count);
+for (const [number, records] of Object.entries(reportGroups)) {
+  const openSession = openStockTakes?.stockTakes?.find(item => item.reportNumber === number);
+  const session = closedStockTakes?.stockTakes?.find(item => item.reportNumber === number) || openSession;
+  results.append(wscStockReportCard(reportType, number, records, session, Boolean(openSession)));
+}
+document.getElementById('reportOptionsScreen').append(results);
 
 // Newly rendered report buttons must use the already-verified permissions.
 // Otherwise ST remains grey until another permission refresh occurs.
 if (wscPermissions) wscPaintPermissions(wscPermissions);
 
 // SC status is checked individually for every report, without report-number exceptions.
-if (["ST","SC"].includes(selectedReportType)) {
+if (["ST","SC"].includes(reportType)) {
   for (const number of Object.keys(reportGroups)) {
     void wscRefreshLiveQBButton(number);
   }
@@ -8021,7 +7989,7 @@ if (["ST","SC"].includes(selectedReportType)) {
  } catch (error) {
   document.getElementById("reportLoading")?.remove();
 
-  window.showWSCMessage("WSC", "Report error: " + error.message);
+  window.showWSCMessage("WSC", "Report error: " + escapeHtml(error.message));
 } finally {
   stopGlobeLoading();
 
