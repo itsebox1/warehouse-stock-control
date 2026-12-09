@@ -6,6 +6,7 @@
   const table = el('Table');
   const rows = el('Rows');
   const refresh = el('Refresh');
+  const pdf = el('Pdf');
   const invoice = el('Invoice');
   const field = el('Field');
   const from = el('From');
@@ -24,6 +25,9 @@
   let asOf = '';
   let displayedDay = '';
   let dayTimer;
+  let groups = [];
+  let summary = '';
+  let exporting = false;
 
   function staffEmail() {
     return String(window.getCurrentStaffEmail?.() || '').trim().toLowerCase();
@@ -53,6 +57,14 @@
     return value ? value.split('-').reverse().join('/') : 'Not recorded';
   }
 
+  function isOverdue(item) {
+    return Boolean(item.dueDate && item.dueDate < displayedDay);
+  }
+
+  function rowValues(item, customer, count) {
+    return [customer, count, item.invoiceNumber, formatDay(item.date), formatDay(item.dueDate)];
+  }
+
   function render() {
     if (!active() || !asOf) return;
     displayedDay = londonDay(Date.now());
@@ -65,23 +77,28 @@
       const date = item[field.value];
       return (!start && !end) || (date && (!start || date >= start) && (!end || date <= end));
     });
+    groups = window.wscInvoiceReports.groupCustomers(filtered);
     const fragment = document.createDocumentFragment();
-    for (const item of filtered) {
-      const row = document.createElement('tr');
-      row.insertCell().textContent = item.invoiceNumber;
-      row.insertCell().textContent = formatDay(item.date);
-      const due = row.insertCell();
-      due.textContent = formatDay(item.dueDate);
-      if (item.dueDate && item.dueDate < displayedDay) {
-        row.className = 'wsc-overdue';
-        due.setAttribute('aria-label', due.textContent + ', overdue');
-      }
-      fragment.append(row);
+    for (const group of groups) {
+      group.forEach((item, index) => {
+        const row = document.createElement('tr');
+        const values = rowValues(item, index ? '' : item.customer, index ? '' : String(group.length));
+        for (const value of values) row.insertCell().textContent = value;
+        if (isOverdue(item)) {
+          row.className = 'wsc-overdue';
+          row.lastElementChild.setAttribute('aria-label', formatDay(item.dueDate) + ', overdue');
+        }
+        fragment.append(row);
+      });
     }
     rows.replaceChildren(fragment);
     table.hidden = filtered.length === 0;
+    pdf.disabled = exporting || Boolean(invalidRange);
+    summary = filtered.length + (filtered.length === records.length ? '' : ' of ' + records.length) +
+      ' outstanding invoice' + (records.length === 1 ? '' : 's') + ' across ' +
+      groups.length + (groups.length === 1 ? ' customer' : ' customers');
     status.textContent = invalidRange ? 'Choose an end date on or after the start date.' :
-      filtered.length + ' of ' + records.length + ' outstanding invoices shown. Updated ' + ukStamp.format(new Date(asOf)) + '.';
+      summary + '. Updated ' + ukStamp.format(new Date(asOf)) + '.';
   }
 
   // Re-evaluate on the minute boundary and on return from a suspended tab.
@@ -95,12 +112,13 @@
   async function load() {
     if (!active()) return;
     const run = ++generation;
+    exporting = false;
     clearTimeout(dayTimer);
     asOf = '';
     records = [];
     rows.replaceChildren();
     table.hidden = true;
-    refresh.disabled = filters.disabled = true;
+    refresh.disabled = filters.disabled = pdf.disabled = true;
     status.textContent = 'Loading outstanding invoices…';
     try {
       const result = await wscAdminRequest('getWSCPermissions', {dueDateRequest:{operation:'list'}}, 45000);
@@ -112,6 +130,7 @@
       const ids = new Set();
       for (const item of report.rows) {
         if (!item?.id || ids.has(item.id) || typeof item.invoiceNumber !== 'string' || !item.invoiceNumber ||
+            typeof item.customer !== 'string' || !item.customer.trim() || !item.customerId ||
             !validDay(item.date) || !(item.dueDate === '' || validDay(item.dueDate))) {
           throw new Error('The outstanding invoice report contains an incomplete or duplicate record.');
         }
@@ -130,6 +149,31 @@
     }
   }
 
+  pdf.addEventListener('click', async () => {
+    if (!active() || !asOf || pdf.disabled) return;
+    const run = generation;
+    exporting = true;
+    pdf.disabled = true;
+    try {
+      if (!await window.wscPdfAllowed('WSC_DUE_DATE_EXPORT') || !active(run)) return;
+      render();
+      if (from.value && to.value && from.value > to.value) return;
+      window.wscInvoiceReports.savePdf({
+        title:'Outstanding invoice due dates', summary, stamp:'Updated ' + ukStamp.format(new Date(asOf)),
+        headings:Array.from(table.querySelectorAll('th'), th => th.textContent),
+        groups, rowValues, columns:[33, 240, 290, 385, 475], footer:'Overdue invoices are shown in red.',
+        overdue:isOverdue, emptyMessage:records.length ? 'No invoices match these filters.' : 'No outstanding invoices.',
+        filename:'WSC_Due_Date_' + londonDay(new Date(asOf)) + '.pdf'
+      });
+    } catch (error) {
+      if (active(run)) status.textContent = 'Unable to create the PDF. ' + error.message;
+    } finally {
+      if (active(run)) {
+        exporting = false;
+        pdf.disabled = Boolean(from.value && to.value && from.value > to.value);
+      }
+    }
+  });
   invoice.addEventListener('input', render);
   filters.addEventListener('change', render);
   refresh.addEventListener('click', load);
@@ -144,6 +188,10 @@
   window.wscClearDueDate = () => {
     ++generation;
     owner = '';
+    groups = [];
+    summary = '';
+    exporting = false;
+    pdf.disabled = true;
     asOf = '';
     records = [];
     clearTimeout(dayTimer);
