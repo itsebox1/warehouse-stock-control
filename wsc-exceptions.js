@@ -84,14 +84,24 @@
     } else if (!records.length) {
       status.textContent = 'No exceptions to verify.';
     } else {
-      status.textContent = matching.length + ' of ' + records.length + ' exceptions shown. ' + selected.size + ' selected.';
+      status.textContent = (matching.length === records.length ? '' : matching.length + ' of ' + records.length + ' invoices shown. ') +
+        (selected.size ? selected.size + ' selected.' : '');
     }
   }
 
-  function createRow(item) {
+  const missingLabels = new Map([
+    ['Shipping date and tracking number', 'Ship date and tracking number'],
+    ['Shipping date', 'Ship date only'],
+    ['Tracking number', 'Tracking number only']
+  ]);
+  const compare = new Intl.Collator('en-GB', {numeric:true, sensitivity:'base'}).compare;
+  const ukDate = new Intl.DateTimeFormat('en-GB', {timeZone:'Europe/London', day:'numeric', month:'long', year:'numeric'});
+  const ukTime = new Intl.DateTimeFormat('en-GB', {timeZone:'Europe/London', hour:'2-digit', minute:'2-digit', hourCycle:'h23'});
+
+  function createRow(item, name, count) {
     const row = document.createElement('tr');
     const date = item.date.replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$3/$2/$1');
-    for (const value of [item.invoiceNumber, date, shipName(item.shipVia) || '—', item.missing]) row.insertCell().textContent = value;
+    for (const value of [name, count, item.invoiceNumber, date, missingLabels.get(item.missing)]) row.insertCell().textContent = value;
     const label = document.createElement('label');
     const box = document.createElement('input');
     box.type = 'checkbox';
@@ -110,7 +120,24 @@
     matching = records.filter(matches);
     const visible = new Set(matching.map(item => item.id));
     for (const id of selected) if (!visible.has(id)) selected.delete(id);
-    rows.replaceChildren(...matching.map(createRow));
+    const groups = new Map();
+    for (const item of matching) {
+      if (!groups.has(item.customerId)) groups.set(item.customerId, []);
+      groups.get(item.customerId).push(item);
+    }
+    const sorted = Array.from(groups.values()).sort((a, b) =>
+      b.length - a.length || compare(a[0].customer, b[0].customer) || compare(a[0].customerId, b[0].customerId));
+    const fragment = document.createDocumentFragment();
+    for (const group of sorted) {
+      group.sort((a, b) => a.date.localeCompare(b.date) || compare(a.invoiceNumber, b.invoiceNumber) || compare(a.id, b.id));
+      group.forEach((item, i) => fragment.append(createRow(item, i ? '' : item.customer, i ? '' : String(group.length))));
+    }
+    rows.replaceChildren(fragment);
+    el('Summary').textContent = asOf ? matching.length + (matching.length === 1 ? ' invoice' : ' invoices') +
+      ' across ' + groups.size + (groups.size === 1 ? ' customer' : ' customers') : '';
+    el('Stamp').textContent = asOf ? 'WSC report refreshed ' + ukDate.format(new Date(asOf)) +
+      ' at ' + ukTime.format(new Date(asOf)) + ' UK time' : '';
+    el('Footer').hidden = !asOf;
     el('Table').hidden = matching.length === 0;
     updateControls();
     showCount();
@@ -152,12 +179,13 @@
       const data = await request({operation:'list'});
       if (!active(run)) return;
       if (!Array.isArray(data.rows) || !Array.isArray(data.shipViaOptions) ||
-          !data.shipViaOptions.every(name => typeof name === 'string') || !data.asOf) {
+          !data.shipViaOptions.every(name => typeof name === 'string') || !Number.isFinite(Date.parse(data.asOf))) {
         throw new Error('The shipping exception list could not be read.');
       }
       const ids = new Set();
       for (const item of data.rows) {
-        if (!item?.id || ids.has(item.id) || !item.invoiceNumber || !item.missing ||
+        if (!item?.id || ids.has(item.id) || !item.invoiceNumber || !missingLabels.has(item.missing) ||
+            !item.customerId || typeof item.customer !== 'string' || !item.customer.trim() ||
             !/^\d{4}-\d{2}-\d{2}$/.test(item.date) || typeof item.shipVia !== 'string') {
           throw new Error('The shipping exception list contains an incomplete or duplicate record.');
         }
