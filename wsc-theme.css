@@ -197,3 +197,30 @@ main[data-wsc-page] button.home[data-wsc-back] {
   color: var(--wsc-action);
   background: transparent;
 }
+
+/* These decorative marks follow the same report onto its Home shortcut. */
+:is([data-wsc-favourite="exceptions"], [data-wsc-home-favourite="exceptions"],
+    [data-wsc-favourite="due-date"], [data-wsc-home-favourite="due-date"])::before {
+  content: "";
+  display: inline-block;
+  width: 1.12em;
+  height: 1.12em;
+  margin-inline-end: .42em;
+  vertical-align: -.17em;
+}
+:is([data-wsc-favourite="exceptions"], [data-wsc-home-favourite="exceptions"])::before {
+  background:
+    radial-gradient(circle at 50% 78%, #193444 0 8%, transparent 9%),
+    linear-gradient(#193444, #193444) center 52% / 12% 31% no-repeat,
+    #ffcf75;
+  clip-path: polygon(46% 5%, 54% 5%, 99% 88%, 96% 95%, 4% 95%, 1% 88%);
+}
+:is([data-wsc-favourite="due-date"], [data-wsc-home-favourite="due-date"])::before {
+  box-sizing: border-box;
+  border: 2px solid #8bd6d7;
+  border-radius: 50%;
+  background:
+    linear-gradient(#193444, #193444) 50% 27% / 13% 37% no-repeat,
+    linear-gradient(#193444, #193444) 68% 55% / 35% 13% no-repeat,
+    white;
+}
