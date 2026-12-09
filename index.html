@@ -4,15 +4,6 @@
 <!-- GitHub Pages redeploy 29-09-2026 -->  
 <!-- WSC BUILD: 2026-10-23 UNIFIED-REPORTS-SELECTOR -->
 <head>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-  <script>
-  window.addEventListener("DOMContentLoaded", () => {
-    if (window.pdfjsLib) {
-      pdfjsLib.GlobalWorkerOptions.workerSrc =
-        "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
-    }
-  });
-</script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <style>/* Prevent iOS from automatically zooming when editing form fields. */
@@ -2038,7 +2029,7 @@ function validateTradeShowFields() {
   
 <script>
 // Keep version.txt in sync with this version so installed apps can pick up releases.
-const WSC_VERSION = "2.0.4";
+const WSC_VERSION = "2.0.5";
 let scanner = null;
 let lookupInProgress = false;
 const productCache = new Map();
@@ -4831,18 +4822,17 @@ function reviewDeliveryInvoiceIssues(products) {
     invoiceDate: dateMatch[1]
   };
 }
-  async function extractDeliveryPdfText(file) {
-  if (!window.pdfjsLib) {
-    throw new Error("PDF reader is not available.");
-  }
+async function extractDeliveryPdfText(file) {
+  const readerBase = new URL('./vendor/pdfjs/6.5.438/', document.baseURI);
+  const pdfjs = await import(new URL('pdf.min.mjs', readerBase).href);
+  pdfjs.GlobalWorkerOptions.workerSrc = new URL('pdf.worker.min.mjs', readerBase).href;
 
   const bytes = new Uint8Array(await file.arrayBuffer());
-
-  const pdf = await pdfjsLib.getDocument({ data: bytes }).promise;
-
+  const task = pdfjs.getDocument({ data: bytes });
   const pages = [];
 
   try {
+    const pdf = await task.promise;
     for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
       const page = await pdf.getPage(pageNumber);
       const content = await page.getTextContent();
@@ -4856,7 +4846,7 @@ function reviewDeliveryInvoiceIssues(products) {
 
     return pages.join("\n\n");
   } finally {
-    await pdf.destroy();
+    await task.destroy();
   }
 }
 let deliveryBackOrdersCheck = 0;
