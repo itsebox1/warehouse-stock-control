@@ -563,9 +563,9 @@ input[type="reset"]:disabled,
     style="width:100%;padding:12px;box-sizing:border-box;margin-bottom:12px;"
   >
 
-  <button id="loginButton">Sign In</button>
+  <button id="loginButton" type="button">Sign In</button>
 
-  <p id="loginMessage"></p>
+  <p id="loginMessage" role="status"></p>
 </div>
 
 <!-- ITS EUROPE LOADING SPLASH -->
@@ -650,13 +650,12 @@ input[type="reset"]:disabled,
   
  <!-- WSC PIN LOCK SCREEN -->
 <div id="pinLockScreen" data-wsc-page style="display:none; text-align:center; padding:40px 20px;">
-  <header class="wsc-page-bar"><strong>Warehouse Stock Control</strong><span>PIN Lock</span></header>
+  <header class="wsc-page-bar"><strong>Warehouse Stock Control</strong><span>Staff access</span></header>
 
   <h2>🔐 Warehouse Stock Control</h2>
 
-  <p id="pinLockText">
-    Enter your 4-digit PIN
-  </p>
+  <p id="pinAccount"></p>
+  <label for="pinInput" id="pinLockText">Enter your four-digit PIN</label>
 
   <input
     id="pinInput"
@@ -678,6 +677,10 @@ input[type="reset"]:disabled,
     "
   >
 
+  <label for="pinConfirm" id="pinConfirmLabel" hidden>Confirm your four-digit PIN</label>
+  <input id="pinConfirm" type="password" inputmode="numeric" maxlength="4"
+    autocomplete="off" hidden style="width:160px;padding:14px;font-size:24px;text-align:center;letter-spacing:8px;margin:10px auto;">
+
   <button
     id="pinUnlockButton"
     type="button"
@@ -692,12 +695,14 @@ input[type="reset"]:disabled,
   Forgot PIN?
 </button>
 
+  <p id="dailySetupNote" hidden>Daily authenticator verification is awaiting activation.</p>
+  <button id="dailySetup" type="button" hidden>Set up daily verification</button>
   <button id="changeUserButton" type="button"
     style="display:block;max-width:300px;width:100%;margin:20px auto 0;">
     Change User
   </button>
 
-  <p id="pinMessage" style="margin-top:15px;"></p>
+  <p id="pinMessage" role="status" style="margin-top:15px;"></p>
 
 </div>
   
@@ -2059,7 +2064,7 @@ function validateTradeShowFields() {
   
 <script>
 // Keep version.txt in sync with this version so installed apps can pick up releases.
-const WSC_VERSION = "2.0.6";
+const WSC_VERSION = "2.0.7";
 let scanner = null;
 let lookupInProgress = false;
 const productCache = new Map();
@@ -8776,7 +8781,8 @@ window.setInterval(() => {
 <script type="module">
   // Import the functions you need from the SDKs you need
   import { initializeApp } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js";
-  import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, sendPasswordResetEmail, signOut } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js";
+  import { installWscScreenLock } from "./wsc-screen-lock.js";
+  import { getAuth, onAuthStateChanged, sendPasswordResetEmail, signOut } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js";
 // TODO: Add SDKs for Firebase products that you want to use
   // https://firebase.google.com/docs/web/setup#available-libraries
 
@@ -8796,299 +8802,33 @@ window.setInterval(() => {
   
   window.wscSendFirebaseReset = email => sendPasswordResetEmail(auth, email);
 
-  const WSC_OWNER_EMAIL = "tmerry@sensafe.com";
-  
-    window.getCurrentStaffEmail = function() {
-      return auth.currentUser
-        ? auth.currentUser.email
-        : null;
-};
-window.getCurrentStaffToken = async function() {
-  if (!auth.currentUser) {
-    throw new Error("Please sign in first.");
-  }
-
-  return await auth.currentUser.getIdToken();
-};
-  
-  const PIN_SESSION_KEY = "wscPinUnlockedAt";
-const PIN_VALIDITY_MS = 24 * 60 * 60 * 1000;
-
-function isPinSessionValid() {
-  const unlockedAt = Number(sessionStorage.getItem(PIN_SESSION_KEY));
-
-  return unlockedAt > 0 &&
-    Date.now() - unlockedAt >= 0 &&
-    Date.now() - unlockedAt < PIN_VALIDITY_MS;
-}  
-window.wscHasUnlockedSession = () => Boolean(auth.currentUser && !wscIdleDialog && isPinSessionValid());
-  
-  onAuthStateChanged(auth, (user) => {
-  window.wscCloseMailbox?.();
-  window.wscCloseQuickCheck?.();
-  if (!user || (wscPermissionEmail && wscPermissionEmail !== String(user.email || "").toLowerCase())) {
-    wscPermissions = null;
-    wscPermissionEmail = null;
-    wscPermissionRequest = null;
-    wscHomeDashboardRequest = null;
-    wscHomeDashboardLists = null;
-    wscOutstandingQBLoad++;
-    document.getElementById('wscQbModule').hidden = true;
-    document.getElementById('wscOutstandingQBList').replaceChildren();
-    window.wscClearBackOrders?.();
-    wscPaintPermissions(null);
-  }
-  document.getElementById("loginScreen").style.display = user ? "none" : "block";
-
-document.getElementById("welcomeUser").textContent = user
-  ? "Signed in as " + user.email
-  : "Not signed in";
-
-if (user) {
-    document.getElementById("welcomeScreen").style.display = "none";
-    document.getElementById("stockApp").style.display = "none";
-    document.getElementById("reportsScreen").style.display = "none";
-    document.getElementById("reportOptionsScreen").style.display = "none";
-
-    document.getElementById("pinInput").value = "";
-    document.getElementById("pinMessage").textContent = "";
-    document.getElementById("pinLockScreen").style.display = "none";
-  if (isPinSessionValid()) {
-  showWelcomeScreen();
-} else {
-  document.getElementById("pinLockScreen").style.display = "block";
-  hideITSSplash();
-}
-
-} else {
-    document.getElementById("pinLockScreen").style.display = "none";
-    document.getElementById("welcomeScreen").style.display = "none";
-    document.getElementById("stockApp").style.display = "none";
-    document.getElementById("reportsScreen").style.display = "none";
-    document.getElementById("reportOptionsScreen").style.display = "none";
-    // Reveal the sign-in screen when this device is not signed in.
-    hideITSSplash();
-    }
-  });   
-
-// ----- WSC DEVICE PIN LOCK -----
-
-const pinButton = document.getElementById("pinUnlockButton");
-const pinInput = document.getElementById("pinInput");
-const pinMessage = document.getElementById("pinMessage");
-const forgotPinButton = document.getElementById("forgotPinButton");
-
-function getSavedPin() {
-  return localStorage.getItem("wscDevicePin");
-}
-
-function unlockWSC() {
-  const enteredPin = pinInput.value.trim();
-  const savedPin = getSavedPin();
-
-  if (!/^\d{4}$/.test(enteredPin)) {
-    pinMessage.textContent = "Please enter a 4-digit PIN.";
-    return;
-  }
-
-  // First use on this device - create the PIN
-  if (!savedPin) {
-    localStorage.setItem("wscDevicePin", enteredPin);
-    pinMessage.textContent = "";
-    sessionStorage.setItem(PIN_SESSION_KEY, Date.now().toString());
-   document.getElementById("pinLockScreen").style.display = "none";
-if (!wscResumeAfterIdlePIN()) {showITSSplash();showWelcomeScreen();}
-    return;
-  }
-
-  // Existing device - check the PIN
-  if (enteredPin === savedPin) {
-    pinMessage.textContent = "";
-    pinInput.value = "";
-    sessionStorage.setItem(PIN_SESSION_KEY, Date.now().toString());
-   document.getElementById("pinLockScreen").style.display = "none";
-if (!wscResumeAfterIdlePIN()) {showITSSplash();showWelcomeScreen();}
-  } else {
-    pinMessage.textContent = "Incorrect PIN.";
-    pinInput.value = "";
-    pinInput.focus();
-  }
-}
-
-pinButton.addEventListener("click", unlockWSC);
-
-pinInput.addEventListener("keydown", (event) => {
-  if (event.key === "Enter") {
-    unlockWSC();
-  }
-});
-
-  forgotPinButton.addEventListener("click", async () => {
-  const currentEmail = auth.currentUser?.email?.toLowerCase();
-
-  if (currentEmail !== WSC_OWNER_EMAIL.toLowerCase()) {
-    pinMessage.textContent = "PIN reset can only be performed by the WSC owner.";
-    return;
-  }
-
-  const confirmed = await window.showWSCConfirm(
-    "Reset Device PIN", "Owner verified. Reset the PIN on this device?"
-  );
-
-  if (!confirmed) return;
-
-  localStorage.removeItem("wscDevicePin");
-  pinInput.value = "";
-  pinMessage.textContent = "PIN reset. Enter a new 4-digit PIN.";
-  pinInput.focus();
-});
-
-// Change the signed-in staff member without removing this device's PIN.
-const changeUserButton = document.getElementById("changeUserButton");
-changeUserButton.addEventListener("click", async () => {
-  if (changeUserButton.disabled) return;
-  changeUserButton.disabled = true;
-  pinButton.disabled = true;
-  forgotPinButton.disabled = true;
-  document.getElementById("loginButton").disabled = true;
-  pinMessage.textContent = "Signing out…";
-  try {
-    await signOut(auth);
-  } catch (error) {
-    pinMessage.textContent = "Unable to change user: " + (error.message || String(error));
-    changeUserButton.disabled = false;
-    pinButton.disabled = false;
-    forgotPinButton.disabled = false;
-    document.getElementById("loginButton").disabled = false;
-    return;
-  }
-  // Clear local selections only; saved sessions and submission safeguards remain.
-  try {
-    sessionStorage.removeItem(PIN_SESSION_KEY);
-    ['activeStockTake', 'activeStockTakePeriod', 'activeStockCount', 'activeTradeShow']
-      .forEach(key => localStorage.removeItem(key));
-  } finally {
-    document.getElementById("loginEmail").value = "";
-    document.getElementById("loginPassword").value = "";
-    pinInput.value = "";
-    // Discard the previous user's in-memory screens, caches and permissions.
-    window.location.reload();
-  }
-});
-
-// WSC idle lock v1: preserve in-progress forms; refresh only from idle Home.
-const WSC_IDLE_MS = 10 * 60 * 1000;
-let wscLastActivity = Date.now();
-let wscIdleDialog = null;
-let wscIdlePinParent = null;
-let wscIdlePinNext = null;
-let wscPendingRequests = 0;
-const wscOriginalFetch = window.fetch.bind(window);
-window.fetch = async function(...args) {
-  wscPendingRequests++;
-  try { return await wscOriginalFetch(...args); }
-  finally { wscPendingRequests--; }
-};
-function wscIdleVisible(id) {
-  const el=document.getElementById(id);
-  return !!el && el.getClientRects().length>0 && getComputedStyle(el).visibility!=='hidden';
-}
-function wscIdleSafeToRefresh() {
-  return wscIdleVisible('welcomeScreen') && !wscIdleVisible('wscPostageScreen') && !wscIdleVisible('wscShopifyInvoiceScreen') && !wscIdleVisible('wscBatchOrderScreen') && !wscIdleVisible('wscBackOrdersScreen') && wscPendingRequests===0 &&
-    !document.querySelector('dialog[open]:not(#wscIdleDialog)') &&
-    !(typeof wscLiveQBUI!=='undefined' && wscLiveQBUI.busy) &&
-    !document.querySelector('input:focus,textarea:focus,select:focus');
-}
-function wscResumeAfterIdlePIN() {
-  if (!wscIdleDialog) {wscLastActivity=Date.now();return false;}
-  const pin=document.getElementById('pinLockScreen');
-  pin.style.display='none';
-  if(wscIdlePinNext && wscIdlePinNext.parentNode===wscIdlePinParent)wscIdlePinParent.insertBefore(pin,wscIdlePinNext);
-  else wscIdlePinParent.appendChild(pin);
-  wscIdleDialog.close();wscIdleDialog.remove();wscIdleDialog=null;
-  wscLastActivity=Date.now();
-  return true;
-}
-function wscLockForInactivity() {
-  if(wscIdleDialog || !auth.currentUser || !sessionStorage.getItem(PIN_SESSION_KEY))return;
-  window.wscPdfAdminDismiss?.();
-  window.wscCloseQuickCheck?.();
-  if (!document.getElementById('wscExceptionsScreen').hidden || !document.getElementById('wscDueDateScreen').hidden) wscShowHomeView('office');
-  const refreshAllowed=wscIdleSafeToRefresh();
-  window.wscCloseMailbox?.();
-  sessionStorage.removeItem(PIN_SESSION_KEY);
-  const dialog=document.createElement('dialog');dialog.id='wscIdleDialog';
-  dialog.style.cssText='position:fixed;inset:0;width:100vw;max-width:none;height:100dvh;max-height:none;margin:0;padding:0;border:0;background:white;';
-  dialog.addEventListener('cancel',e=>e.preventDefault());
-  const splash=document.createElement('button');splash.type='button';
-  splash.style.cssText='width:100%;height:100%;margin:0;border:0;border-radius:0;background:white;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#244b72;';
-  const style=document.createElement('style');
-  style.textContent=`
-    #wscIdleDialog .wsc-idle-saver{position:relative;overflow:hidden;background:#071421!important;color:#b9cbdc!important;}
-    #wscIdleDialog .wsc-idle-brand{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;max-width:76vw;pointer-events:none;animation:wscIdleDrift 47s ease-in-out infinite alternate;}
-    #wscIdleDialog .wsc-idle-brand img{width:min(68vw,500px);height:auto;opacity:.72;}
-    #wscIdleDialog .wsc-idle-spot{position:absolute;border-radius:50%;pointer-events:none;background:radial-gradient(circle,rgba(58,133,170,.24),rgba(30,80,125,.08) 55%,transparent 72%);animation:wscIdleGlow 19s ease-in-out infinite;opacity:0;}
-    @keyframes wscIdleGlow{0%,100%{opacity:0;transform:translate(-5vw,3vh) scale(.75)}50%{opacity:1;transform:translate(5vw,-4vh) scale(1.2)}}
-    @keyframes wscIdleDrift{0%{transform:translate(-8vw,-12vh)}35%{transform:translate(7vw,-4vh)}70%{transform:translate(-4vw,11vh)}100%{transform:translate(8vw,7vh)}}
-    @media(prefers-reduced-motion:reduce){#wscIdleDialog .wsc-idle-spot{animation:none;opacity:.12}#wscIdleDialog .wsc-idle-brand{animation:none;opacity:.65}}
-  `;
-  dialog.append(style);splash.className='wsc-idle-saver';
-  for(let i=0;i<7;i++){
-    const spot=document.createElement('span');spot.className='wsc-idle-spot';spot.setAttribute('aria-hidden','true');
-    spot.style.cssText='left:'+((i*31+7)%88)+'%;top:'+((i*23+9)%85)+'%;width:'+ (16+i%3*7)+'vmax;height:'+(16+i%3*7)+'vmax;animation-delay:-'+(i*4)+'s;animation-duration:'+(19+i*3)+'s;';splash.append(spot);
-  }
-  const brand=document.createElement('span');brand.className='wsc-idle-brand';
-  const logo=document.createElement('img');logo.src='its-europe-splash.png';logo.alt='ITS Europe';
-  const text=document.createElement('span');text.textContent='Tap or click to unlock';text.style.marginTop='24px';brand.append(logo,text);splash.append(brand);dialog.append(splash);
-  wscIdleDialog=dialog;document.body.append(dialog);dialog.showModal();
-  splash.onclick=()=>{
-    if(refreshAllowed && wscPendingRequests===0 && !(typeof wscLiveQBUI!=='undefined' && wscLiveQBUI.busy)) {
-      splash.disabled=true;text.textContent='Refreshing WSC…';
-      const url=new URL(window.location.href);url.searchParams.set('wscRefresh',String(Date.now()));
-      window.location.replace(url.toString());return;
-    }
-    splash.remove();
-    const pin=document.getElementById('pinLockScreen');wscIdlePinParent=pin.parentNode;wscIdlePinNext=pin.nextSibling;
-    dialog.append(pin);pin.style.display='block';pinInput.value='';
-    pinMessage.textContent='WSC locked after 10 minutes. Enter your PIN to return to your work.';pinInput.focus();
-  };
-}
-function wscIdleActivity(event) {
-  if(wscIdleDialog)return;
-  if(auth.currentUser && sessionStorage.getItem(PIN_SESSION_KEY) && Date.now()-wscLastActivity>=WSC_IDLE_MS) {
-    if(event){event.preventDefault();event.stopImmediatePropagation();}
-    wscLockForInactivity();return;
-  }
-  wscLastActivity=Date.now();
-}
-window.wscBatchIdleActivity=()=>{wscIdleActivity();return !wscIdleDialog;};
-for(const type of ['pointerdown','keydown','wheel','touchstart','input'])document.addEventListener(type,wscIdleActivity,{capture:true,passive:false});
-setInterval(()=>{if(Date.now()-wscLastActivity>=WSC_IDLE_MS)wscLockForInactivity();},1000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)wscIdleActivity();});
-window.addEventListener('focus',()=>wscIdleActivity());
-// END WSC idle lock
-
-// ----- END WSC DEVICE PIN LOCK -----
-
- document.getElementById("loginButton").addEventListener("click", async (event) => {
-  const button = event.currentTarget;
-  if (button.disabled) return;
-  const email = document.getElementById("loginEmail").value.trim();
-  const password = document.getElementById("loginPassword").value;
-  const message = document.getElementById("loginMessage");
-
-  button.disabled = true;
-  message.textContent = "Signing in...";
-
-  try {
-    await signInWithEmailAndPassword(auth, email, password);
-    message.textContent = "";
-  } catch (error) {
-    message.textContent = "Sign-in failed: " + error.message;
-  } finally {
-    button.disabled = false;
-  }
-}); 
+  installWscScreenLock(auth, {
+    observeAccount: listener => onAuthStateChanged(auth, listener),
+    signOut: () => signOut(auth),
+    openHome: () => { showITSSplash(); void showWelcomeScreen(); },
+    hideSplash: hideITSSplash,
+    onLock: () => {
+      window.wscPdfAdminDismiss?.();
+      window.wscCloseQuickCheck?.();
+      window.wscCloseMailbox?.();
+      if (!document.getElementById("wscExceptionsScreen").hidden || !document.getElementById("wscDueDateScreen").hidden) {
+        wscShowHomeView("office");
+      }
+    },
+    clearStaff: () => {
+      wscPermissions = null;
+      wscPermissionEmail = null;
+      wscPermissionRequest = null;
+      wscHomeDashboardRequest = null;
+      wscHomeDashboardLists = null;
+      wscOutstandingQBLoad++;
+      document.getElementById("wscQbModule").hidden = true;
+      document.getElementById("wscOutstandingQBList").replaceChildren();
+      window.wscClearBackOrders?.();
+      wscPaintPermissions(null);
+    },
+    refreshHome: () => { void showWelcomeScreen(); }
+  });
 
   window.emailStockReport = async function emailStockReport(reportNumber) {
   const match = /^(ST|SC)-\d{6}$/.exec(String(reportNumber||'').trim().toUpperCase());
