@@ -26,7 +26,7 @@
   <script src="./wsc-buttons.js?v=1.0.5" defer></script>
   <script src="./wsc-pdf-access.js?v=1" defer></script>
   <script src="./wsc-pdf-admin.js?v=2" defer></script>
-  <script src="./wsc-exceptions.js?v=4" defer></script>
+  <script src="./wsc-exceptions.js?v=5" defer></script>
   <script src="./wsc-due-date.js?v=2" defer></script>
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#163e6e">
@@ -81,24 +81,17 @@
 :is(#wscExceptionsFilters,#wscDueDateFilters) label { display:grid; gap:4px; font-weight:bold; max-width:100%; }
 :is(#wscExceptionsFilters,#wscDueDateFilters) select, :is(#wscExceptionsFilters,#wscDueDateFilters) input { width:auto; min-height:38px; padding:6px; }
 :is(#wscExceptionsScreen,#wscDueDateScreen) [hidden] { display:none !important; }
-#wscExceptionsDialog { max-width:min(30rem,85vw); border:1px solid #bccad6; border-radius:10px; color:#213146; }
-#wscExceptionsDialog::backdrop { background:rgba(0,0,0,.55); }
-#wscExceptionsTable th label { gap:6px; grid-auto-flow:column; }
 @media(max-width:560px) {
   .wsc-exceptions-tools { flex-wrap:wrap; }
   :is(#wscExceptionsTable,#wscDueDateTable) th, :is(#wscExceptionsTable,#wscDueDateTable) td { overflow-wrap:anywhere; }
-  #wscExceptionsTable th label { grid-auto-flow:row; gap:2px; }
 }
 :is(#wscExceptionsStatus,#wscDueDateStatus) { min-height:1.2em; }
 :is(#wscExceptionsTable,#wscDueDateTable) { overflow-x:auto; border:1px solid #d4dde6; border-radius:8px; background:#fff; }
 :is(#wscExceptionsTable,#wscDueDateTable) table { width:100%; border-collapse:collapse; margin:0; font-size:clamp(13px,2vw,16px); }
 :is(#wscExceptionsTable,#wscDueDateTable) th, :is(#wscExceptionsTable,#wscDueDateTable) td { padding:8px clamp(4px,1.3vw,14px); text-align:left; border-bottom:1px solid #d4dde6; }
 :is(#wscExceptionsTable,#wscDueDateTable) th { background:#294b70; color:#fff; }
-#wscExceptionsTable :is(th,td):last-child { text-align:center; }
 :is(#wscExceptionsTable,#wscDueDateTable) td:nth-child(2) { white-space:nowrap; }
 :is(#wscExceptionsTable,#wscDueDateTable) tr:last-child td { border-bottom:0; }
-#wscExceptionsTable input { width:22px; height:22px; margin:0; vertical-align:middle; accent-color:#294b70; }
-#wscExceptionsTable label { display:inline-grid; place-items:center; min-width:40px; min-height:40px; cursor:pointer; }
 #wscExceptionsScreen .wsc-exceptions-brand { margin:18px 0 4px; font-weight:700; font-size:.8rem; text-transform:uppercase; color:#105f64; }
 #wscExceptionsHeading { margin:0 0 .4rem; color:#193444; }
 #wscExceptionsStamp, #wscExceptionsFooter { color:#536a76; font-size:.9rem; font-weight:400; }
@@ -109,12 +102,6 @@
 #wscExceptionsTable td { border-color:#d5e0e2; }
 #wscExceptionsTable tbody tr:nth-child(even) { background:#f1f6f6; }
 #wscExceptionsTable td:nth-child(4) { white-space:nowrap; }
-#wscExceptionsTable input { accent-color:#105f64; }
-@media(max-width:560px) {
-  #wscExceptionsTable :is(th,td):last-child { position:sticky; right:0; box-shadow:-1px 0 #d5e0e2; }
-  #wscExceptionsTable td:last-child { background:#fff; }
-  #wscExceptionsTable tr:nth-child(even) td:last-child { background:#f1f6f6; }
-}
 #wscDueDateRefresh { width:auto; margin:0; padding:8px 14px; }
 #wscDueDateFilters input[type="search"] { max-width:12rem; }
 #wscDueDateTable .wsc-overdue td { color:#a01729; font-weight:700; }
@@ -854,8 +841,8 @@ input[type="reset"]:disabled,
     <div class="wsc-exceptions-tools">
       <div><strong id="wscExceptionsSummary"></strong><p id="wscExceptionsStamp"></p></div>
       <div class="wsc-exception-actions">
-        <button id="wscExceptionsConfirm" type="button" disabled>Confirm</button>
         <button id="wscExceptionsRefresh" type="button">Refresh</button>
+        <button id="wscExceptionsPdf" type="button" disabled>PDF</button>
       </div>
     </div>
     <fieldset id="wscExceptionsFilters" aria-label="Filter exceptions" disabled>
@@ -874,22 +861,14 @@ input[type="reset"]:disabled,
         <select id="wscExceptionsMethod"></select>
       </label>
     </fieldset>
-    <p>Tick Verified, then Confirm to remove the selected invoices from this list and future scans.</p>
     <p id="wscExceptionsStatus" role="status" aria-live="polite"></p>
     <div id="wscExceptionsTable" role="region" aria-label="Invoices by customer" tabindex="0" hidden>
       <table aria-label="Shipping exceptions">
-        <thead><tr><th scope="col">Customer</th><th scope="col">Count</th><th scope="col">Invoice</th><th scope="col">Invoice date</th><th scope="col">Missing details</th><th scope="col"><label>Verified <input id="wscExceptionsSelectAll" type="checkbox" aria-label="Select all visible exceptions"></label></th></tr></thead>
+        <thead><tr><th scope="col">Customer</th><th scope="col">Count</th><th scope="col">Invoice</th><th scope="col">Invoice date</th><th scope="col">Missing details</th></tr></thead>
         <tbody id="wscExceptionsRows"></tbody>
       </table>
     </div>
     <p id="wscExceptionsFooter" hidden>Verified invoices excluded</p>
-    <dialog id="wscExceptionsDialog" aria-labelledby="wscExceptionsPrompt">
-      <p id="wscExceptionsPrompt"></p>
-      <div class="wsc-exception-actions">
-        <button id="wscExceptionsCancel" type="button" autofocus>Cancel</button>
-        <button id="wscExceptionsVerify" type="button">Verify</button>
-      </div>
-    </dialog>
   </section>
   <section id="wscStockToolsScreen" data-wsc-home-view="stock-manager" aria-labelledby="wscStockToolsHeading" hidden>
     <button data-wsc-back type="button" onclick="wscShowHomeView('stock', 'wscStockToolsButton')">← Stock Management</button>
@@ -2047,7 +2026,7 @@ function validateTradeShowFields() {
   
 <script>
 // Keep version.txt in sync with this version so installed apps can pick up releases.
-const WSC_VERSION = "1.3.17";
+const WSC_VERSION = "1.3.18";
 let scanner = null;
 let lookupInProgress = false;
 const productCache = new Map();

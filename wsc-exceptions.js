@@ -8,19 +8,15 @@
   const from = el('From');
   const to = el('To');
   const method = el('Method');
-  const selectAll = el('SelectAll');
-  const confirm = el('Confirm');
+  const pdf = el('Pdf');
   const refresh = el('Refresh');
-  const dialog = el('Dialog');
-  const selected = new Set();
+  let sortedGroups = [];
   let records = [];
   let matching = [];
   let asOf = '';
   let generation = 0;
   let owner = '';
   let busy = false;
-  let pendingWrite;
-  let proposal;
 
   function currentStaff() {
     return String(window.getCurrentStaffEmail?.() || '').trim().toLowerCase();
@@ -35,8 +31,8 @@
     return run === generation && !screen.hidden && allowed(owner);
   }
 
-  async function request(shippingExceptionsRequest) {
-    const data = await wscAdminRequest('getWSCPermissions', {shippingExceptionsRequest}, 45000);
+  async function request(operation) {
+    const data = await wscAdminRequest('getWSCPermissions', {shippingExceptionsRequest:{operation}}, operation === 'refresh' ? 120000 : 45000);
     if (!data.shippingExceptions) throw new Error('Shipping exceptions are unavailable. Please refresh and try again.');
     return data.shippingExceptions;
   }
@@ -70,22 +66,22 @@
   }
 
   function updateControls() {
-    selectAll.checked = !!matching.length && selected.size === matching.length;
-    selectAll.indeterminate = selected.size > 0 && selected.size < matching.length;
-    selectAll.disabled = busy || !matching.length;
     filters.disabled = busy || !asOf;
-    confirm.disabled = busy || !selected.size;
+    pdf.disabled = busy || !asOf || invalidRange();
     refresh.disabled = busy;
   }
 
+  function invalidRange() {
+    return mode.value === 'date' && from.value && to.value && from.value > to.value;
+  }
+
   function showCount() {
-    if (mode.value === 'date' && from.value && to.value && from.value > to.value) {
+    if (invalidRange()) {
       status.textContent = 'Choose an end date on or after the start date.';
-    } else if (!records.length) {
-      status.textContent = 'No exceptions to verify.';
+    } else if (asOf && !matching.length) {
+      status.textContent = records.length ? 'No invoices match these filters.' : 'No invoices require review.';
     } else {
-      status.textContent = (matching.length === records.length ? '' : matching.length + ' of ' + records.length + ' invoices shown. ') +
-        (selected.size ? selected.size + ' selected.' : '');
+      status.textContent = matching.length === records.length ? '' : matching.length + ' of ' + records.length + ' invoices shown.';
     }
   }
 
@@ -98,39 +94,95 @@
   const ukDate = new Intl.DateTimeFormat('en-GB', {timeZone:'Europe/London', day:'numeric', month:'long', year:'numeric'});
   const ukTime = new Intl.DateTimeFormat('en-GB', {timeZone:'Europe/London', hour:'2-digit', minute:'2-digit', hourCycle:'h23'});
 
-  function createRow(item, name, count) {
-    const row = document.createElement('tr');
+  function rowValues(item, name, count) {
     const date = item.date.replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$3/$2/$1');
-    for (const value of [name, count, item.invoiceNumber, date, missingLabels.get(item.missing)]) row.insertCell().textContent = value;
-    const label = document.createElement('label');
-    const box = document.createElement('input');
-    box.type = 'checkbox';
-    box.value = item.id;
-    box.checked = selected.has(item.id);
-    box.disabled = busy;
-    box.setAttribute('aria-label', 'Select invoice ' + item.invoiceNumber + ', ' + date + ' for verification');
-    label.append(box);
-    row.insertCell().append(label);
-    return row;
+    return [name, count, item.invoiceNumber, date, missingLabels.get(item.missing)];
+  }
+
+  function downloadPdf() {
+    if (!window.jspdf?.jsPDF) throw new Error('The PDF library did not load. Reload WSC and try again.');
+    const doc = new window.jspdf.jsPDF({unit:'pt', format:'a4', compress:true});
+    const width = doc.internal.pageSize.getWidth();
+    const height = doc.internal.pageSize.getHeight();
+    const left = 28, right = width - left;
+    const x = [33, 225, 264, 315, 383];
+    const headings = Array.from(el('Table').querySelectorAll('th'), th => th.textContent);
+    const title = el('Heading').textContent;
+    const ink = '#193444', teal = '#105F64', muted = '#536A76';
+    let y, stripe;
+
+    function text(value, xPos, yPos, size, colour = ink, style = 'normal') {
+      doc.setFont('helvetica', style).setFontSize(size).setTextColor(colour);
+      doc.text(value, xPos, yPos);
+    }
+
+    function header() {
+      text('ITS EUROPE / WAREHOUSE STOCK CONTROL', left, 34, 9, teal, 'bold');
+      text(title, left, 69, 26, ink, 'bold');
+      text(el('Summary').textContent, left, 92, 12, ink, 'bold');
+      text(el('Stamp').textContent, left, 111, 10, muted);
+      doc.setFillColor(teal).rect(left, 127, right - left, 20, 'F');
+      headings.forEach((label, i) => text(label, x[i], 141, 9, '#FFFFFF', 'bold'));
+      y = 147;
+      stripe = 0;
+    }
+
+    doc.setProperties({title, author:'ITS Europe'});
+    header();
+    for (const group of sortedGroups) {
+      for (const [index, invoice] of group.entries()) {
+        doc.setFont('helvetica', 'normal').setFontSize(9.5);
+        const values = rowValues(invoice, invoice.customer, String(group.length));
+        const cells = values.map((value, col) =>
+          doc.splitTextToSize(String(value), (x[col + 1] || right) - x[col] - 6));
+        const rowHeight = columns => 8 + 11.5 * Math.max(...columns.map(lines => lines.length));
+        let visible = index === 0 ? cells : [[], [], ...cells.slice(2)];
+        if (y + rowHeight(visible) > height - 51) {
+          doc.addPage();
+          header();
+          visible = cells;
+        }
+        const h = rowHeight(visible);
+        if (stripe++ % 2) doc.setFillColor('#F1F6F6').rect(left, y, right - left, h, 'F');
+        visible.forEach((lines, col) => {
+          lines.forEach((line, i) => text(line, x[col], y + 13 + i * 11.5, 9.5));
+        });
+        y += h;
+        doc.setDrawColor('#D5E0E2').setLineWidth(0.32).line(left, y, right, y);
+      }
+    }
+    if (!matching.length) text(records.length ? 'No invoices match these filters.' : 'No invoices require review.', x[0], y + 19, 9.5);
+    const pages = doc.getNumberOfPages();
+    for (let page = 1; page <= pages; page++) {
+      doc.setPage(page);
+      text(el('Footer').textContent, left, height - 26, 8, muted);
+      doc.text(page + ' of ' + pages, right, height - 26, {align:'right'});
+    }
+    const day = new Intl.DateTimeFormat('en-GB', {
+      timeZone:'Europe/London', year:'numeric', month:'2-digit', day:'2-digit'
+    }).format(new Date(asOf)).split('/').reverse().join('-');
+    doc.save('WSC_Missing_Shipping_Details_' + day + '.pdf');
   }
 
   function render() {
     el('Dates').hidden = mode.value !== 'date';
     el('Methods').hidden = mode.value !== 'ship';
     matching = records.filter(matches);
-    const visible = new Set(matching.map(item => item.id));
-    for (const id of selected) if (!visible.has(id)) selected.delete(id);
     const groups = new Map();
     for (const item of matching) {
       if (!groups.has(item.customerId)) groups.set(item.customerId, []);
       groups.get(item.customerId).push(item);
     }
-    const sorted = Array.from(groups.values()).sort((a, b) =>
+    sortedGroups = Array.from(groups.values()).sort((a, b) =>
       b.length - a.length || compare(a[0].customer, b[0].customer) || compare(a[0].customerId, b[0].customerId));
     const fragment = document.createDocumentFragment();
-    for (const group of sorted) {
+    for (const group of sortedGroups) {
       group.sort((a, b) => a.date.localeCompare(b.date) || compare(a.invoiceNumber, b.invoiceNumber) || compare(a.id, b.id));
-      group.forEach((item, i) => fragment.append(createRow(item, i ? '' : item.customer, i ? '' : String(group.length))));
+      group.forEach((item, i) => {
+        const row = document.createElement('tr');
+        for (const value of rowValues(item, i ? '' : item.customer, i ? '' : String(group.length))) row.insertCell().textContent = value;
+        fragment.append(row);
+      });
     }
     rows.replaceChildren(fragment);
     el('Summary').textContent = asOf ? matching.length + (matching.length === 1 ? ' invoice' : ' invoices') +
@@ -143,40 +195,18 @@
     showCount();
   }
 
-  rows.addEventListener('change', event => {
-    if (busy || dialog.open || !active() || !event.target.matches('input[type=checkbox]')) return;
-    const box = event.target;
-    if (box.checked) selected.add(box.value);
-    else selected.delete(box.value);
-    updateControls();
-    showCount();
-  });
-
-  selectAll.addEventListener('change', () => {
-    if (busy || dialog.open || !active()) return;
-    selected.clear();
-    if (selectAll.checked) matching.forEach(item => selected.add(item.id));
-    render();
-  });
-
   filters.addEventListener('change', () => {
-    if (!busy && !dialog.open && active()) render();
+    if (!busy && active()) render();
   });
 
-  async function load() {
+  async function load(operation) {
     if (!active() || busy) return;
     const run = ++generation;
     busy = true;
-    asOf = '';
-    records = [];
-    selected.clear();
-    render();
-    status.textContent = 'Loading exceptions…';
+    updateControls();
+    status.textContent = operation === 'refresh' ? 'Refreshing from live QuickBooks…' : 'Loading exceptions…';
     try {
-      // Leaving and reopening the view must wait for an already submitted verification.
-      if (pendingWrite) await pendingWrite.catch(() => {});
-      if (!active(run)) return;
-      const data = await request({operation:'list'});
+      const data = await request(operation);
       if (!active(run)) return;
       if (!Array.isArray(data.rows) || !Array.isArray(data.shipViaOptions) ||
           !data.shipViaOptions.every(name => typeof name === 'string') || !Number.isFinite(Date.parse(data.asOf))) {
@@ -197,70 +227,39 @@
       busy = false;
       render();
     } catch (error) {
-      if (active(run)) status.textContent = error.message;
+      if (active(run)) status.textContent = (operation === 'refresh' ? 'QuickBooks refresh failed. ' : '') + error.message + (asOf ? ' Showing the last successful report.' : '');
     } finally {
       if (active(run)) { busy = false; updateControls(); }
     }
   }
 
-  confirm.addEventListener('click', () => {
-    if (busy || dialog.open || !active() || !selected.size) return;
-    proposal = {run:generation, ids:[...selected], expectedAsOf:asOf};
-    el('Prompt').textContent = selected.size === 1 ? 'Are you sure you want to verify this 1 exception?' :
-      'Are you sure you want to verify these ' + selected.size + ' exceptions?';
-    dialog.showModal();
-  });
-  el('Cancel').addEventListener('click', () => dialog.close());
-  dialog.addEventListener('close', () => { if (!dialog.open) proposal = null; });
-
-  el('Verify').addEventListener('click', async () => {
-    if (!proposal || !dialog.open || busy || !active(proposal.run)) return;
-    const {run, ids, expectedAsOf} = proposal;
-    proposal = null;
+  refresh.addEventListener('click', () => load('refresh'));
+  pdf.addEventListener('click', async () => {
+    if (!active() || busy || pdf.disabled) return;
+    const run = generation;
     busy = true;
-    dialog.close();
-    render();
-    status.textContent = 'Saving verification…';
-    const write = request({operation:'verifyMany', ids, expectedAsOf});
-    pendingWrite = write;
+    updateControls();
     try {
-      const result = await write;
-      if (!active(run)) return;
-      const acknowledged = new Set(Array.isArray(result.ids) ? result.ids : []);
-      if (result.verified !== true || acknowledged.size !== ids.length || !ids.every(id => acknowledged.has(id))) {
-        throw new Error('The server did not confirm every selected invoice.');
-      }
-      records = records.filter(item => !acknowledged.has(item.id));
-      selected.clear();
-      busy = false;
-      render();
+      if (await window.wscPdfAllowed('WSC_EXCEPTIONS_EXPORT') && active(run)) downloadPdf();
     } catch (error) {
-      if (!active(run)) return;
-      busy = false;
-      render();
-      status.textContent = /refresh/i.test(error.message) ? error.message : error.message + ' Refresh to check the current list.';
+      if (active(run)) status.textContent = 'Unable to create the PDF. ' + error.message;
     } finally {
-      if (pendingWrite === write) pendingWrite = null;
+      if (active(run)) { busy = false; updateControls(); }
     }
   });
-
-  refresh.addEventListener('click', load);
   window.wscOpenExceptions = () => {
     const email = currentStaff();
     if (!allowed(email)) return;
     owner = email;
     wscShowHomeView('exceptions', 'wscExceptionsHeading');
-    void load();
+    void load('list');
   };
   window.wscClearExceptions = () => {
     ++generation;
     owner = '';
-    proposal = null;
-    if (dialog.open) dialog.close();
     busy = false;
     asOf = '';
     records = [];
-    selected.clear();
     mode.value = from.value = to.value = '';
     method.replaceChildren();
     render();
