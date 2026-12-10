@@ -1629,6 +1629,20 @@ const reportConfig = {"fields":{"number":{"label":"WSC ref"},"customer":{"label"
     return [date.year, date.month, date.day].join('-');
   }
 
+  function updateBackMenu(next) {
+    const menu = ui('back-pages');
+    menu.hidden = !isLive || next === 'office';
+    if (menu.hidden) return;
+    const atList = next === 'list';
+    const atReport = next === 'report' || next === 'report-editor';
+    for (const option of menu.options) {
+      if (option.value === 'reports') option.hidden = !atReport;
+      if (option.value === 'list') option.hidden = atList;
+    }
+    menu.options[0].text = '← ' + (atReport ? 'Reports' : atList ? 'Office Manager' : 'Back Orders');
+    menu.value = '';
+  }
+
   function showView(next, focus) {
     view = next;
     if (next === 'reports' && isLive && bridge?.isActive()) {
@@ -1638,13 +1652,12 @@ const reportConfig = {"fields":{"number":{"label":"WSC ref"},"customer":{"label"
     for (const page of ['office', 'list', 'editor', 'reports', 'report-editor', 'report']) {
       ui(page).hidden = next !== page;
     }
-    ui('office-link').hidden = next !== 'list';
-    ui('list-link').hidden = next !== 'editor' && next !== 'reports';
-    ui('reports-link').hidden = next !== 'report-editor' && (isLive || next !== 'report');
-    ui('back-pages').hidden = !isLive || next !== 'report';
-    ui('back-pages').value = '';
+    ui('office-link').hidden = isLive || next !== 'list';
+    ui('list-link').hidden = isLive || (next !== 'editor' && next !== 'reports');
+    ui('reports-link').hidden = isLive || (next !== 'report-editor' && next !== 'report');
+    updateBackMenu(next);
     document.title = next === 'report' ? activeReport.name : isLive ? 'WSC Back Orders' : 'WSC Back Orders Preview';
-    if (focus) ui(focus).focus();
+    if (focus) ui(isLive && focus === 'list-link' ? 'back-pages' : focus).focus();
   }
 
   function changeListSort(column) {
@@ -2686,7 +2699,7 @@ const reportConfig = {"fields":{"number":{"label":"WSC ref"},"customer":{"label"
     const save = ui(keepOpen ? 'save-continue' : 'save');
     const otherSave = ui(keepOpen ? 'save' : 'save-continue');
     const form = ui('form');
-    const back = ui('list-link');
+    const back = ui(isLive ? 'back-pages' : 'list-link');
     if (view !== 'editor' || !draft || save.disabled || customerPicker.isSelecting()) return;
     if (!draft.customer) return showError('Choose a customer from the results.', ui('customer'));
     if (!draft.lines.length) return showError('Add at least one product.', ui('product'));
@@ -2755,6 +2768,8 @@ const reportConfig = {"fields":{"number":{"label":"WSC ref"},"customer":{"label"
     clearError();
     closeProducts();
     renderList();
+    if (next === 'home') return bridge.home();
+    if (next === 'office' && isLive) return bridge.close();
     showView(next, next === 'list' ? 'add' : 'open');
   }
 
@@ -2912,7 +2927,8 @@ const reportConfig = {"fields":{"number":{"label":"WSC ref"},"customer":{"label"
   ui('back-pages').addEventListener('change', event => {
     const target = event.target.value;
     event.target.value = '';
-    if (view !== 'report' || !bridge?.isActive()) return;
+    if (!bridge?.isActive() || event.target.disabled) return;
+    if (view === 'editor') return leaveEditor(target);
     switch (target) {
       case 'reports': showReports(); break;
       case 'list': showView('list', 'reports-open'); break;
@@ -3010,6 +3026,8 @@ const reportConfig = {"fields":{"number":{"label":"WSC ref"},"customer":{"label"
   ui('form').addEventListener('change', () => { markDirty(); });
   ui('currency').addEventListener('change', updateOrderAmounts);
 
+  if (isLive) ui('office-link').hidden = true;
+  updateBackMenu(view);
   renderReportMenu();
   void loadOrders();
   document.addEventListener('visibilitychange', refreshDeliveryMatches);

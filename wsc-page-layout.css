@@ -110,3 +110,20 @@
     text-align: center;
   }
 }
+
+@media screen {
+  [data-wsc-page] select[data-wsc-back] {
+    width: auto !important;
+    max-width: 100%;
+    align-self: flex-start;
+    margin: 0 0 8px;
+    min-height: 36px;
+    padding: 4px 8px;
+    background-color: transparent;
+    color: #294b70;
+    border: 0;
+    font: bold 16px/1.4 Arial, sans-serif;
+    cursor: pointer;
+  }
+}
+@media print { select[data-wsc-back] { display: none !important; } }

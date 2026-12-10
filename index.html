@@ -117,21 +117,6 @@
 .wsc-home-report-title { min-width:0; }
 .wsc-home-owner-badge { flex:0 0 auto; min-width:34px; padding:4px 7px; border-radius:999px; background:#294766; color:white; font-size:12px; font-weight:700; letter-spacing:.04em; text-align:center; }
 .wsc-home-report-card.wsc-home-other .wsc-home-owner-badge { background:#5f6872; }
-/* Home navigation buttons must fill their available row, even during loading.
-   The former 75px globe allowance is no longer required. */
-#stockApp > .stock-home-button,
-#reportOptionsScreen > .report-back-button,
-#tradeShowSetupHomeButton,
-#tradeShowCountingHomeButton,
-#tradeShowReportHomeButton,
-#deliverySetupScreen > button:first-child,
-#reportsScreen > button:first-child,
-#reportDisplayScreen > button:first-child {
-  width: 100% !important;
-  box-sizing: border-box;
-  max-width: 100%;
-}
-#tradeShowReportHomeButton { min-width: 0; }
 /* WSC unified processing indicator: original corner loading globes are
    replaced visually by the centred white-card indicator. */
 #wscUnifiedLoading {
@@ -500,7 +485,7 @@ input[type="reset"]:disabled,
 /* Keep the informational globe on Home only. Loading overlays remain unchanged. */
 .about-globe:not(#homePrivacyGlobe),#tradeShowReportGlobe {visibility:hidden!important;}
 </style>
-  <link rel="stylesheet" href="./wsc-page-layout.css?v=2.0.19">
+  <link rel="stylesheet" href="./wsc-page-layout.css?v=2.0.24">
   <style>
   @media screen and (pointer: coarse), screen and (max-width: 767px) {
     #wscDatesAmendScreen {
@@ -791,7 +776,7 @@ input[type="reset"]:disabled,
     <button type="button" id="wscMailboxClose">Close</button>
   </dialog>
   <section id="wscPostMenuScreen" data-wsc-home-view="post" aria-labelledby="wscPostMenuHeading" hidden>
-    <button data-wsc-back type="button" onclick="wscCloseManager('post')" style="width:100%;">← Home</button>
+    <select data-wsc-back="home" aria-label="Go back to a previous page"></select>
     <h2 id="wscPostMenuHeading" tabindex="-1" style="text-align:center;">📮 Post Manager</h2>
     <div class="wsc-module-header wsc-manager-action" hidden>
       <button id="wscPostageQuotesButton" class="wsc-module-main" data-wsc-favourite="postage" data-wsc-area="POSTAGE_QUOTES" type="button" onclick="wscOpenPostageQuotes()">📮 Postage Quotes</button>
@@ -804,7 +789,7 @@ input[type="reset"]:disabled,
     </div>
   </section>
   <section id="wscOfficeManagerScreen" data-wsc-home-view="office" aria-labelledby="wscOfficeManagerHeading" hidden>
-    <button data-wsc-back type="button" onclick="wscCloseManager('office')" style="width:100%;">← Home</button>
+    <select data-wsc-back="home" aria-label="Go back to a previous page"></select>
     <h2 id="wscOfficeManagerHeading" tabindex="-1" style="text-align:center;"><span class="wsc-office-icon" aria-hidden="true"></span>Office Manager</h2>
     <div class="wsc-module-header wsc-manager-action" hidden>
       <button id="wscBackOrdersButton" class="wsc-module-main" data-wsc-favourite="back-orders" data-wsc-area="BACK_ORDERS" type="button" onclick="wscOpenBackOrders()">📦 Back Orders</button>
@@ -817,7 +802,7 @@ input[type="reset"]:disabled,
     </div>
   </section>
   <section id="wscDueDateScreen" data-wsc-home-view="due-date" aria-labelledby="wscDueDateHeading" hidden>
-    <button data-wsc-back type="button" onclick="wscShowHomeView('office', 'wscDueDateButton')">← Office Manager</button>
+    <select data-wsc-back="office" aria-label="Go back to a previous page"></select>
     <h2 id="wscDueDateHeading" tabindex="-1">Due Date</h2>
     <div class="wsc-exceptions-tools">
       <span>Outstanding invoices</span>
@@ -846,7 +831,7 @@ input[type="reset"]:disabled,
     </div>
   </section>
   <section id="wscExceptionsScreen" data-wsc-home-view="exceptions" aria-labelledby="wscExceptionsHeading" hidden>
-    <button data-wsc-back type="button" onclick="wscShowHomeView('office', 'wscExceptionsButton')">← Office Manager</button>
+    <select data-wsc-back="office" aria-label="Go back to a previous page"></select>
     <p class="wsc-exceptions-brand">ITS Europe / Warehouse Stock Control</p>
     <h2 id="wscExceptionsHeading" tabindex="-1">Missing shipping details</h2>
     <div class="wsc-exceptions-tools">
@@ -882,7 +867,7 @@ input[type="reset"]:disabled,
     <p id="wscExceptionsFooter" hidden>Verified invoices excluded</p>
   </section>
   <section id="wscStockToolsScreen" data-wsc-home-view="stock-manager" aria-labelledby="wscStockToolsHeading" hidden>
-    <button data-wsc-back type="button" onclick="wscShowHomeView('stock', 'wscStockToolsButton')">← Stock Management</button>
+    <select data-wsc-back="stock" aria-label="Go back to a previous page"></select>
     <h2 id="wscStockToolsHeading" tabindex="-1" style="text-align:center;">📦 Stock Manager</h2>
     <div class="wsc-module-header wsc-manager-action" hidden>
       <button id="wscDatesHomeButton" class="wsc-module-main" data-wsc-favourite="dates" data-wsc-area="DATES" type="button" onclick="wscOpenDates()">📅 Check Dates</button>
@@ -895,7 +880,7 @@ input[type="reset"]:disabled,
     </div>
   </section>
   <section id="wscStockManagerScreen" data-wsc-home-view="stock" aria-labelledby="wscStockManagerHeading" hidden>
-    <button data-wsc-back type="button" onclick="wscCloseManager('stock')" style="width:100%;">← Home</button>
+    <select data-wsc-back="home" aria-label="Go back to a previous page"></select>
     <h2 id="wscStockManagerHeading" tabindex="-1" style="text-align:center;">📦 Stock Management</h2>
     <button id="wscStockToolsButton" class="wsc-manager-entry" type="button" onclick="wscOpenManager('stock-manager')">📦 Stock Manager</button>
 
@@ -921,14 +906,14 @@ input[type="reset"]:disabled,
   </div><div class="wsc-module-count"></div><div class="wsc-module-detail" hidden id="wscOutstandingQBList"></div></div>
   </section>
   <section id="wscBatchOrderScreen" data-wsc-home-view="batch" hidden aria-label="Batch Orders">
-    <button data-wsc-back id="wscBatchOrderHome" type="button" onclick="wscCloseBatchOrders()" style="width:100%;">← Home</button>
+    <select data-wsc-back="post" id="wscBatchOrderHome" aria-label="Go back to a previous page"></select>
     <iframe id="wscBatchOrderFrame" title="Batch order review" style="display:block;width:100%;height:calc(100dvh - 145px);min-height:480px;border:0;background:#f3f6fa;"></iframe>
   </section>
   <section id="wscBackOrdersScreen" data-wsc-home-view="back-orders" hidden aria-label="Back Orders" tabindex="-1">
     <iframe id="wscBackOrdersFrame" title="Back Orders and reports" referrerpolicy="no-referrer" allow="web-share" style="display:block;width:100%;height:calc(100dvh - 103px);min-height:480px;border:0;background:#f3f6fa;"></iframe>
   </section>
   <section id="wscPostageScreen" data-wsc-home-view="postage" hidden aria-labelledby="wscPostageHeading">
-    <button data-wsc-back type="button" onclick="wscClosePostageQuotes()" style="width:100%;">← Home</button>
+    <select data-wsc-back="post" aria-label="Go back to a previous page"></select>
     <h2 id="wscPostageHeading" tabindex="-1" style="text-align:center;">📮 Postage Quotes</h2>
     <p class="pqp-notice">Enter your parcel details, then choose Royal Mail or FedEx in step 4.</p>
     <p id="wscPQStepStatus" class="wizard-status" aria-live="polite">Step 1 of 5</p>
@@ -1015,7 +1000,7 @@ input[type="reset"]:disabled,
     <p class="pqp-footer">Confirm the parcel details and contents with your chosen carrier before booking.</p>
   </section>
   <section id="wscShopifyInvoiceScreen" data-wsc-home-view="shopify" hidden aria-labelledby="wscShopifyInvoiceHeading">
-    <button data-wsc-back type="button" onclick="wscCloseShopifyInvoices()" style="width:100%">← Home</button>
+    <select data-wsc-back="post" aria-label="Go back to a previous page"></select>
     <h2 id="wscShopifyInvoiceHeading" tabindex="-1" style="text-align:center">🧾 Shopify Invoices</h2>
     <div class="wsc-invoice-card">
       <label for="wscInvoiceSearch"><strong>Shopify order number</strong></label>
@@ -1092,7 +1077,7 @@ input[type="reset"]:disabled,
 
   <section id="wscDatesScreen" data-wsc-page style="display:none; max-width:650px; margin:0 auto;">
   <header class="wsc-page-bar"><strong>Warehouse Stock Control</strong><span>Check Dates</span></header>
-    <button data-wsc-back type="button" onclick="wscDatesHome()" style="width:100%;">← Home</button>
+    <select data-wsc-back="tools" aria-label="Go back to a previous page"></select>
     <h2>📅 Check Dates</h2>
     <label for="wscDatesSku">Product SKU</label>
     <input id="wscDatesSku" type="text" placeholder="Enter SKU" autocomplete="off" style="width:100%;box-sizing:border-box;padding:12px;margin:8px 0;">
@@ -1106,7 +1091,7 @@ input[type="reset"]:disabled,
   </section>
   <section id="wscDatesAmendScreen" data-wsc-page style="display:none;max-width:650px;margin:0 auto;">
   <header class="wsc-page-bar"><strong>Warehouse Stock Control</strong><span>Check Dates – Amendments</span></header>
-    <button data-wsc-back type="button" onclick="wscDatesCloseAmendments()" style="width:100%;">← Back to Check Dates</button>
+    <select data-wsc-back="dates" aria-label="Go back to a previous page"></select>
     <h2>✏️ Check Dates — Amendments</h2>
     <label for="wscDatesAmendSku">Product SKU</label>
     <input id="wscDatesAmendSku" type="text" placeholder="Enter SKU" autocomplete="off" style="width:100%;box-sizing:border-box;padding:12px;margin:8px 0;">
@@ -1250,9 +1235,7 @@ input[type="reset"]:disabled,
 <div id="deliverySetupScreen" data-wsc-page style="display:none;">
   <header class="wsc-page-bar"><strong>Warehouse Stock Control</strong><span>DL - Delivery</span></header>
 
-  <button data-wsc-back type="button" onclick="showWelcomeScreen()">
-    ← Home
-  </button>
+  <select data-wsc-back="stock" aria-label="Go back to a previous page"></select>
 
   <h2 style="text-align:center;">🚚 DL - Delivery</h2>
 
@@ -1322,9 +1305,7 @@ input[type="reset"]:disabled,
 <div id="deliveryReviewScreen" data-wsc-page style="display:none;">
   <header class="wsc-page-bar"><strong>Warehouse Stock Control</strong><span>DL - Delivery Review</span></header>
 
-  <button data-wsc-back type="button" onclick="showDeliverySetup()">
-    ← Back to Delivery
-  </button>
+  <select data-wsc-back="delivery" aria-label="Go back to a previous page"></select>
 
  <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
   <h2>🚚 DL - Delivery Review</h2>
@@ -1447,9 +1428,7 @@ onclick="addDeliveryExtraProduct()">
        id="tradeShowCreateGlobe" class="about-globe spinning"
        style="display:none; top:36px; right:18px;" alt="Creating Trade Show">
 
-  <button data-wsc-back type="button" id="tradeShowSetupHomeButton" onclick="showWelcomeScreen()">
-    ← Home
-  </button>
+  <select data-wsc-back="stock" id="tradeShowSetupHomeButton" aria-label="Go back to a previous page"></select>
 
   <h2 style="text-align:center;">🎪 TR - Trade Show</h2>
 
@@ -1543,9 +1522,7 @@ function validateTradeShowFields() {
        alt="About Warehouse Stock Control">
 </a>
 
-  <button data-wsc-back class="stock-home-button" onclick="showWelcomeScreen()">
-  ← Home
-</button>
+  <select data-wsc-back="stock" class="stock-home-button" aria-label="Go back to a previous page"></select>
 
   <h2 id="stockPageHeading">ST - Warehouse Stock Take</h2>
 
@@ -1675,9 +1652,7 @@ function validateTradeShowFields() {
        id="tradeShowCountingGlobe" class="about-globe spinning"
        style="display:none; top:36px; right:18px;" alt="Loading Trade Show">
 
-  <button data-wsc-back type="button" id="tradeShowCountingHomeButton" onclick="showWelcomeScreen()">
-    ← Home
-  </button>
+  <select data-wsc-back="trade" id="tradeShowCountingHomeButton" aria-label="Go back to a previous page"></select>
 
   <h2>🎪 TR - Trade Show</h2>
 
@@ -1769,7 +1744,7 @@ function validateTradeShowFields() {
   <header class="wsc-page-bar"><strong>Warehouse Stock Control</strong><span>TR - Trade Show Report</span></header>
 
   <div id="tradeShowReportTopBar" style="display:flex; align-items:center; gap:12px;">
-    <button data-wsc-back type="button" id="tradeShowReportHomeButton" onclick="showWelcomeScreen()" style="flex:1;">← Home</button>
+    <select data-wsc-back="trade" id="tradeShowReportHomeButton" aria-label="Go back to a previous page"></select>
     <img id="tradeShowReportGlobe" class="about-globe spinning" src="Glossy%20Earth%20with%20Dynamic%20Water%20Splashes.png" alt="Processing" style="display:none; width:48px; height:48px; object-fit:contain;" />
   </div>
   <h2>🎪 TR — Trade Show Report</h2>
@@ -1802,7 +1777,7 @@ function validateTradeShowFields() {
 <!-- Unified Reports selector: keep legacy ST/SC report engine behind this interface. -->
 <div id="reportsScreen" data-wsc-page style="display:none;">
   <header class="wsc-page-bar"><strong>Warehouse Stock Control</strong><span id="wscReportsPageTitle">Reports</span></header>
-  <button data-wsc-back type="button" onclick="showWelcomeScreen()">← Home</button>
+  <select data-wsc-back="tools" aria-label="Go back to a previous page"></select>
   <div id="wscReportPanel" style="max-width:720px;margin:22px auto;padding:18px;border:1px solid #d5dce5;border-radius:12px;box-sizing:border-box;">
     <h2>📊 WSC Reports</h2>
     <label for="wscReportSelect"><strong>Select Report</strong></label>
@@ -1861,9 +1836,7 @@ function validateTradeShowFields() {
          alt="About Warehouse Stock Control">
   </a>
 
-  <button data-wsc-back class="report-back-button" onclick="showWelcomeScreen()">
-    ← Home
-  </button>
+  <select data-wsc-back="stock" class="report-back-button" aria-label="Go back to a previous page"></select>
 
   <template id="wscStockReportCardTemplate">
     <details>
@@ -2068,9 +2041,7 @@ function validateTradeShowFields() {
 <div id="reportDisplayScreen" data-wsc-page style="display:none;">
   <header class="wsc-page-bar"><strong>Warehouse Stock Control</strong><span id="wscReportDisplayPageTitle">Report</span></header>
 
-  <button data-wsc-back onclick="showWelcomeScreen()">
-    ← Home
-  </button>
+  <select data-wsc-back="reports" aria-label="Go back to a previous page"></select>
 
   <h2 id="reportDisplayTitle"></h2>
 
@@ -2086,7 +2057,7 @@ function validateTradeShowFields() {
   
 <script>
 // Keep version.txt in sync with this version so installed apps can pick up releases.
-const WSC_VERSION = "2.0.23";
+const WSC_VERSION = "2.0.24";
 let scanner = null;
 let lookupInProgress = false;
 const productCache = new Map();
@@ -5882,6 +5853,66 @@ function wscShowHomeView(view = 'home', focusId) {
   }
 }
 
+// Each menu starts at the enclosing page and follows its parents to Home.
+const wscBackRoutes = {
+  home: ['Home'],
+  stock: ['Stock Management', 'home'],
+  tools: ['Stock Manager', 'stock'],
+  office: ['Office Manager', 'home'],
+  post: ['Post Manager', 'home'],
+  dates: ['Check Dates', 'tools'],
+  delivery: ['Delivery', 'stock'],
+  trade: ['Trade Show', 'stock'],
+  reports: ['Reports', 'tools'],
+  ST: ['Stock Take', 'stock'],
+  SC: ['Stock Count', 'stock']
+};
+
+function wscSetBackMenu(menu, first) {
+  const options = [new Option('← ' + wscBackRoutes[first][0], '')];
+  options[0].disabled = options[0].hidden = true;
+  for (let key = first; key; key = wscBackRoutes[key][1]) {
+    options.push(new Option(wscBackRoutes[key][0], key));
+  }
+  menu.replaceChildren(...options);
+  menu.selectedIndex = 0;
+}
+
+for (const menu of document.querySelectorAll('select[data-wsc-back]')) {
+  wscSetBackMenu(menu, menu.dataset.wscBack);
+  menu.addEventListener('change', () => {
+    const key = menu.value;
+    menu.selectedIndex = 0;
+    if (!key || menu.disabled || menu.classList.contains('loading')) return;
+    const page = menu.closest('[data-wsc-page]');
+    const view = menu.closest('[data-wsc-home-view]')?.dataset.wscHomeView;
+    if (view === 'postage' && key.startsWith('quote-')) {
+      menu.dispatchEvent(new CustomEvent('wsc-quote-back', {detail: Number(key.slice(6))}));
+      return;
+    }
+    if (view === 'batch' && key === 'upload') {
+      document.getElementById('wscBatchOrderFrame').contentDocument.getElementById('reviewBack').click();
+      return;
+    }
+    if (page.id === 'wscDatesAmendScreen' && wscDatesBusy) return;
+    if (key === 'dates') return wscDatesCloseAmendments();
+    if (key === 'delivery') return showDeliverySetup();
+    if (view === 'postage') wscClosePostageQuotes();
+    else if (view === 'batch') wscCloseBatchOrders();
+    else if (view === 'shopify') wscCloseShopifyInvoices();
+    else if (page.id.startsWith('wscDates')) wscDatesHome();
+    else if (page.id !== 'welcomeScreen') {
+      page.style.display = 'none';
+      showWelcomeScreen();
+    }
+    if (key === 'home') return wscShowHomeView('home', 'wscStockManagerButton');
+    if (key === 'reports') return showReportsScreen();
+    if (key === 'trade') return showTradeShowSetup();
+    if (key === 'ST' || key === 'SC') return wscModuleMainClick(key);
+    wscOpenManager(key === 'tools' ? 'stock-manager' : key);
+  });
+}
+
 function wscOpenManager(manager) {
   const menu = wscManagerMenus[manager];
   if (document.getElementById(menu.button).hidden) return;
@@ -6975,6 +7006,7 @@ async function loadTradeShowList() {
   }
 }  
 function showStockScreen() {
+  wscSetBackMenu(document.querySelector('.stock-home-button'), 'stock');
   window.wscCloseQuickCheck?.();
   document.getElementById("welcomeScreen").style.display = "none";
   document.getElementById("stockApp").style.display = "block";
@@ -7035,6 +7067,7 @@ function openSelectedStock() {
    const currentCountType =
   document.querySelector('input[name="countType"]:checked')?.value;
 
+wscSetBackMenu(document.querySelector('.stock-home-button'), currentCountType === 'SC' ? 'SC' : 'ST');
 document.getElementById("stockPageHeading").textContent =
   currentCountType === "SC"
     ? "SC - Warehouse Stock Count"
@@ -7526,6 +7559,9 @@ function toggleNewStockCount() {
 }
 
 function showReportOptions(type) {
+  const fromStock = document.getElementById('stockApp').style.display !== 'none';
+  const fromReports = document.getElementById('reportsScreen').style.display !== 'none';
+  wscSetBackMenu(document.querySelector('.report-back-button'), fromReports ? 'reports' : fromStock ? type : 'stock');
   document.getElementById('wscReportOptionsPageTitle').textContent =
     type === 'ST' ? 'ST - Warehouse Stock Take' : 'SC - Warehouse Stock Count';
   selectedReportType = type;
@@ -11142,7 +11178,17 @@ function customerRows(q){return [['Destination address',fullAddress(q)],...parce
 function quoteText(){if(!currentQuote)return '';return 'WSC — ESTIMATE ONLY\n'+inHouseRows(currentQuote).map(row=>row[0]+': '+row[1]).join('\n')+'\nConfirm the current price, service and acceptance with the carrier.';}
 function makePrint(kind){const customer=kind==='customer',table=$('printTable');$('printCustomerGreeting').hidden=!customer;if(customer)$('printGreeting').textContent=new Date().getHours()<12?'Good Morning,':'Good Afternoon,';$('printHeading').textContent=customer?'Customer Postage Quote':'WSC — In-house Postage Quote';$('printIntro').hidden=customer;$('printFooter').hidden=customer;table.replaceChildren();for(const [key,text] of (customer?customerRows(currentQuote):inHouseRows(currentQuote))){const row=document.createElement('tr'),label=document.createElement('td'),value=document.createElement('td');label.textContent=key;value.textContent=String(text);row.append(label,value);table.append(row);}}
 let quoteStep=1;
-function setQuoteStep(step,focus=true){quoteStep=Math.max(1,Math.min(5,step));document.querySelectorAll('#wscPostageScreen [data-wsc-quote-step]').forEach(el=>{el.hidden=Number(el.dataset.wscQuoteStep)!==quoteStep;});$('stepBack').hidden=quoteStep===1;$('stepNext').hidden=quoteStep===5;$('stepStatus').textContent='Step '+quoteStep+' of 5'+(quoteStep===5?' — Quote summary':'');if(quoteStep===5)updateQuoteCurrency();window.scrollTo(0,0);if(focus){const heading=document.querySelector('#wscPostageScreen [data-wsc-quote-step="'+quoteStep+'"] h2');if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true});}}}
+const quoteBackMenu = document.querySelector('#wscPostageScreen select[data-wsc-back]');
+quoteBackMenu.addEventListener('wsc-quote-back', event => setQuoteStep(event.detail));
+function updateQuoteBackMenu() {
+  wscSetBackMenu(quoteBackMenu, 'post');
+  for (let step = 1; step < quoteStep; step++) {
+    const label = document.querySelector('[data-wsc-quote-step="' + step + '"] h2').textContent;
+    quoteBackMenu.add(new Option(label, 'quote-' + step), 1);
+  }
+  quoteBackMenu.options[0].text = '← ' + quoteBackMenu.options[1].text;
+}
+function setQuoteStep(step,focus=true){quoteStep=Math.max(1,Math.min(5,step));updateQuoteBackMenu();document.querySelectorAll('#wscPostageScreen [data-wsc-quote-step]').forEach(el=>{el.hidden=Number(el.dataset.wscQuoteStep)!==quoteStep;});$('stepBack').hidden=quoteStep===1;$('stepNext').hidden=quoteStep===5;$('stepStatus').textContent='Step '+quoteStep+' of 5'+(quoteStep===5?' — Quote summary':'');if(quoteStep===5)updateQuoteCurrency();window.scrollTo(0,0);if(focus){const heading=document.querySelector('#wscPostageScreen [data-wsc-quote-step="'+quoteStep+'"] h2');if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true});}}}
 function closePdfDialog(returnFocus=true){const dialog=$('pdfDialog');if(dialog.open){if(typeof dialog.close==='function')dialog.close();else dialog.removeAttribute('open');}if(returnFocus)$('printQuote').focus({preventScroll:true});}
 async function printSelectedQuote(kind){
  if(!await window.wscPdfAllowed(kind==='customer'?'POSTAGE_CUSTOMER':'POSTAGE_INTERNAL','request')||!$('pdfDialog').open)return;
@@ -11432,7 +11478,25 @@ window.wscOpenPostageQuotes=async()=>{
   }catch(error){console.warn('Batch navigation adjustment:',error);}
  }
  const batchFrame=frame();
- if(batchFrame)batchFrame.addEventListener('load',tidyBatchNavigation);
+ if(batchFrame)batchFrame.addEventListener('load', () => {
+   tidyBatchNavigation();
+   const menu = document.getElementById('wscBatchOrderHome');
+   const doc = batchFrame.contentDocument;
+   const review = doc?.getElementById('reviewStep');
+   const form = doc?.getElementById('orderForm');
+   function updateMenu() {
+     wscSetBackMenu(menu, 'post');
+     if (review && !review.hidden && !form.hidden) {
+       menu.add(new Option('Upload order', 'upload'), 1);
+       menu.options[0].text = '← Upload order';
+     }
+   }
+   updateMenu();
+   if (review && form) {
+     const observer = new MutationObserver(updateMenu);
+     for (const el of [review, form]) observer.observe(el, {attributes:true, attributeFilter:['hidden']});
+   }
+ });
  window.wscHideBatchOrders=()=>{const s=screen();if(s)s.hidden=true;if(permissionTimer!==null){clearInterval(permissionTimer);permissionTimer=null;}};
  window.wscClearBatchOrders=()=>{window.wscHideBatchOrders();const f=frame();if(f)f.removeAttribute('src');batchUser='';};
  window.wscCloseBatchOrders=()=>wscCloseManager('post');
@@ -11731,6 +11795,7 @@ window.wscOpenPostageQuotes=async()=>{
   function close() {
     if (screen.hidden) return;
     screen.hidden = true;
+    wscSetBackMenu(document.querySelector('.stock-home-button'), 'stock');
     openedFor = '';
     clearLookup();
     stopCamera();
@@ -11810,6 +11875,7 @@ window.wscOpenPostageQuotes=async()=>{
     const email = staffEmail();
     if (!hasAccess(email) || stockApp.style.display === 'none' || session.style.display === 'none') return;
     openedFor = email;
+    wscSetBackMenu(document.querySelector('.stock-home-button'), 'SC');
     session.style.display = 'none';
     screen.hidden = false;
     window.scrollTo(0, 0);
