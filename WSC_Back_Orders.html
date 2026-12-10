@@ -113,8 +113,14 @@
         </div>
         <div id="wscp-po-tools" hidden><div class="wscp-report-filters">
           <button type="button" class="wscp-secondary" id="wscp-po-refresh">Refresh from QuickBooks</button>
-          <label>Use QuickBooks report CSV <input type="file" accept=".csv,text/csv" id="wscp-po-file"></label></div>
-          <label><input type="checkbox" id="wscp-po-group" checked> Group by transaction date</label>
+          <label class="wscp-field">Group by
+            <select id="wscp-po-group">
+              <option value="transactionDate">Transaction date</option>
+              <option value="item">SKU</option>
+              <option value="poNumber">Supplier PO</option>
+              <option value="">No grouping</option>
+            </select>
+          </label></div>
           <p id="wscp-po-source" role="status"></p></div>
         <p id="wscp-report-print-status" role="status" hidden></p>
         <div class="wscp-filters wscp-report-filters">
@@ -349,6 +355,10 @@
     min-width: 0; border: 1px solid var(--wscp-line); border-radius: 7px;
   }
   #wsc-back-orders-preview .wscp-report-field-option button { min-width: 42px; padding: 4px 8px; font-size: 19px; }
+  #wscp-po-tools .wscp-report-filters { display:flex; flex-wrap:wrap; align-items:end; gap:12px; }
+  #wscp-po-tools .wscp-report-filters label { max-width:18rem; }
+  #wscp-report-table .wscp-group-bar { padding:6px 12px; height:auto; text-align:left; }
+  #wscp-report-table .wscp-group-bar button { width:auto; min-width:14ch; white-space:nowrap; }
   #wsc-back-orders-preview .wscp-report-filters { margin: 0 0 11px; align-items: end; border-radius: 9px; }
   #wsc-back-orders-preview .wscp-report-filters label { flex: 1 1 190px; }
   #wsc-back-orders-preview .wscp-report-scroll { overflow-x: auto; }
@@ -1373,7 +1383,7 @@ window.wscCustomerPicker = (function () {
 })();
 
 </script>
-<script src="./wsc-open-po-csv.js"></script>
+
 <script>
 const reportConfig = {"fields":{"number":{"label":"WSC ref"},"customer":{"label":"Customer"},"date":{"label":"Order date","format":"date"},"reference":{"label":"Customer order / PO ref.","product":true},"currency":{"label":"Currency"},"notes":{"label":"Notes"},"customerId":{"label":"QB ID"},"billing":{"label":"Billing address"},"delivery":{"label":"Delivery address"},"contactName":{"label":"Contact name"},"phone":{"label":"Phone"},"email":{"label":"Email"},"status":{"label":"Status"},"orderQty":{"label":"Backorder Total Qty","format":"quantity"},"orderAmount":{"label":"Backorder Total Amount","format":"money"},"item":{"label":"Item","product":true},"description":{"label":"Description","product":true},"backordered":{"label":"Backordered Qty","format":"quantity","product":true},"price":{"label":"Unit Price","format":"money","product":true},"amount":{"label":"Item Total Amount","format":"money","product":true}},"builtIn":{"po":{"name":"Backorder for PO Report","columns":["customer","backordered","item","description","price","amount"],"labels":{"backordered":"Backordered","price":"Unit price","amount":"Total amount"}},"bareBones":{"name":"Bare Bones Backorder Report","columns":["item","backordered"],"labels":{"backordered":"Backordered"}}}};
 (() => {
@@ -1860,13 +1870,13 @@ const reportConfig = {"fields":{"number":{"label":"WSC ref"},"customer":{"label"
       received:{label:'Received Quantity',format:'quantity'}, outstanding:{label:'Outstanding on PO',format:'quantity'},
       covered:{label:'Covered by POs',format:'quantity'}, shortage:{label:'Still to order',format:'quantity'}}
   };
-  const collapsedDates = new Set();
+  const collapsedGroups = new Set();
 
   function renderCoverageRows(body, rows) {
     const groups = new Map();
-    const grouped = ui('po-group').checked;
+    const grouped = ui('po-group').value;
     for (const row of rows) {
-      const key = grouped ? row.transactionDate || (row.hasPO ? 'Date unavailable' : 'No open PO') : '';
+      const key = grouped ? (row[grouped] || (row.hasPO ? 'Date unavailable' : 'No open PO')) : '';
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(row);
     }
@@ -1875,11 +1885,12 @@ const reportConfig = {"fields":{"number":{"label":"WSC ref"},"customer":{"label"
         const heading = element('tr');
         const cell = element('th');
         cell.colSpan = coverageReport.columns.length;
-        const label = lines[0].transactionDate ? displayReportValue(lines[0], 'transactionDate') : key;
-        const collapsed = collapsedDates.has(key);
+        cell.className = 'wscp-group-bar';
+        const label = lines[0][grouped] ? displayReportValue(lines[0], grouped) : key;
+        const collapsed = collapsedGroups.has(key);
         const toggle = control((collapsed ? '▸ ' : '▾ ') + label + ' (' + lines.length + ')', 'wscp-secondary', () => {
-          if (collapsed) collapsedDates.delete(key);
-          else collapsedDates.add(key);
+          if (collapsed) collapsedGroups.delete(key);
+          else collapsedGroups.add(key);
           renderReport();
           ui('report-rows').querySelectorAll('[data-group]').forEach(button => {
             if (button.dataset.group === key) button.focus();
@@ -1923,6 +1934,15 @@ const reportConfig = {"fields":{"number":{"label":"WSC ref"},"customer":{"label"
             button.setAttribute('aria-expanded', 'false');
             cell.append(button);
             tr.append(cell);
+          } else if (column === 'poNumber' && /^\d+$/.test(row.poId)) {
+            const cell = element('td');
+            const link = element('a', row.poNumber);
+            link.href = 'https://qbo.intuit.com/app/purchaseorder?txnId=' + encodeURIComponent(row.poId);
+            link.target = '_blank';
+            link.rel = 'noopener noreferrer';
+            link.title = 'Open supplier PO in QuickBooks';
+            cell.append(link);
+            tr.append(cell);
           } else {
             tr.append(element('td', displayReportValue(row, column), coverageReport.fields[column].format === 'quantity' ? 'wscp-number' : ''));
           }
@@ -1931,9 +1951,9 @@ const reportConfig = {"fields":{"number":{"label":"WSC ref"},"customer":{"label"
       }
     }
   }
-  ui('po-group').onchange = renderReport;
+  ui('po-group').onchange = () => { collapsedGroups.clear(); renderReport(); };
   let coverageSequence = 0;
-  async function loadCoverage(file) {
+  async function loadCoverage() {
     const sequence = ++coverageSequence;
     const current = () => view === 'report' && activeReport === coverageReport && sequence === coverageSequence;
     const status = ui('po-source');
@@ -1958,7 +1978,7 @@ const reportConfig = {"fields":{"number":{"label":"WSC ref"},"customer":{"label"
         demand.set(sku, (demand.get(sku) || 0) + qty);
       }
       if (!demand.size) {status.textContent = 'No products are currently backordered.'; return;}
-      const data = file ? await window.wscReadOpenPoCsv(file) : await bridge.openPurchaseOrders([...demand.keys()]);
+      const data = await bridge.openPurchaseOrders([...demand.keys()]);
       if (!current()) return;
       const supply = new Map();
       for (const line of data.lines) {
@@ -1976,20 +1996,19 @@ const reportConfig = {"fields":{"number":{"label":"WSC ref"},"customer":{"label"
         if (!lines.length) {
           activeReportRows.push({...summary, poNumber:'No open PO', ordered:0, received:0, outstanding:0});
         }
-        for (const {transactionDate, poNumber, ordered, received, outstanding} of lines) {
-          activeReportRows.push({...summary, hasPO:true, transactionDate, poNumber, ordered, received, outstanding});
+        for (const {transactionDate, poId, poNumber, ordered, received, outstanding} of lines) {
+          activeReportRows.push({...summary, hasPO:true, transactionDate, poId, poNumber, ordered, received, outstanding});
         }
       }
-      status.textContent = file ? 'QuickBooks CSV · '+(data.sourceAsOf || file.name) : 'Live QuickBooks · '+new Date().toLocaleString('en-GB');
+      status.textContent = 'Live QuickBooks · '+new Date().toLocaleString('en-GB');
       renderReport();
       results.hidden = false;
       ui('report-print').disabled = false;
     } catch(error) {
-      if (current()) status.textContent = (error.message || 'Lookup failed.') + (file ? '' : ' You can also use Nic’s QuickBooks report CSV.');
+      if (current()) status.textContent = error.message || 'Lookup failed. Try refreshing from QuickBooks.';
     }
   }
   ui('po-refresh').onclick = () => loadCoverage();
-  ui('po-file').onchange = e => { const file=e.target.files[0]; e.target.value=''; if(file) loadCoverage(file); };
 
   function visibleReports() {
     const templates = builtInReports.map(report => ({...report, ...templatePreferences.get(report.kind)}));
