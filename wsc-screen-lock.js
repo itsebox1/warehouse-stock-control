@@ -1,4 +1,4 @@
-import { authenticateWscAccount, verifyWscDay } from "./wsc-authenticator.js";
+import { authenticateWscAccount, verifyWscDay } from "./wsc-authenticator.js?v=2.0.11";
 
 const idleLimit = 10 * 60 * 1000;
 const ukDate = new Intl.DateTimeFormat("en-GB", {

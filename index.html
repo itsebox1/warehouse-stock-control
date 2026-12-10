@@ -530,7 +530,7 @@ input[type="reset"]:disabled,
     body:has(#wscDatesLot:focus, #wscDatesExpiry:focus) { overflow: hidden; }
   }
   </style>
-  <link rel="stylesheet" href="./wsc-theme.css?v=2.0.3" media="screen">
+  <link rel="stylesheet" href="./wsc-theme.css?v=2.0.11" media="screen">
 </head>
 
 <body>
@@ -2087,7 +2087,7 @@ function validateTradeShowFields() {
   
 <script>
 // Keep version.txt in sync with this version so installed apps can pick up releases.
-const WSC_VERSION = "2.0.10";
+const WSC_VERSION = "2.0.11";
 let scanner = null;
 let lookupInProgress = false;
 const productCache = new Map();
@@ -8811,7 +8811,7 @@ window.setInterval(() => {
 <script type="module">
   // Import the functions you need from the SDKs you need
   import { initializeApp } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js";
-  import { installWscScreenLock } from "./wsc-screen-lock.js";
+  import { installWscScreenLock } from "./wsc-screen-lock.js?v=2.0.11";
   import { getAuth, onAuthStateChanged, sendPasswordResetEmail, signOut } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js";
 // TODO: Add SDKs for Firebase products that you want to use
   // https://firebase.google.com/docs/web/setup#available-libraries

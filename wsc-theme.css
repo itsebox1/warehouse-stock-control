@@ -236,3 +236,12 @@ main[data-wsc-page] button.home[data-wsc-back] {
   font-size: var(--wsc-button-size) !important;
   font-weight: var(--wsc-button-weight) !important;
 }
+
+@media screen and (min-width: 1100px) {
+  body:has([data-wsc-page]) [data-wsc-page]:not(#loginScreen,#pinLockScreen,#wscAdminPanel > *, .wsc-inline-report),
+  #welcomeScreen.wsc-framed-page,
+  body:has(#wsc-back-orders-preview),
+  body:has(#items) main { max-width: none !important; }
+  #homePrivacyGlobe { right: 38px; }
+  #wsc-back-orders-preview .wscp-report td:first-child { white-space: nowrap; }
+}

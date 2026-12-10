@@ -204,15 +204,56 @@ export async function authenticateWscAccount(auth, email, password) {
   return resolveChallenge(auth, attempt, {email});
 }
 
-async function verifyPassword(auth, user, description) {
+async function verifyPassword(auth, user, description, allowRemember = false) {
   requireAccount(auth, user);
-  const attempt = await ask(auth, {
-    user, title: 'Verify your WSC account', kind: 'password', submitLabel: 'Continue', description,
-    submit: password => signInAttempt(auth, () => reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, password)))
+  const key = 'wsc-remember-morning:' + user.uid;
+  const supported = allowRemember && window.PasswordCredential && navigator.credentials;
+  const attemptPassword = password => signInAttempt(auth, () =>
+    reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, password)));
+  let attempt;
+  let remember;
+  let pending;
+  if (supported) {
+    try {
+      if (localStorage.getItem(key) === 'yes') {
+        const saved = await navigator.credentials.get({password:true, mediation:'silent'});
+        requireAccount(auth, user);
+        if (saved?.type === 'password' && saved.id.toLowerCase() === user.email.toLowerCase()) {
+          attempt = await attemptPassword(saved.password);
+        }
+      }
+    } catch (error) {
+      if (typeof error.code === 'string' && error.code.startsWith('auth/') && !['auth/wrong-password','auth/invalid-credential'].includes(error.code)) throw error;
+    }
+  }
+  requireAccount(auth, user);
+  if (!attempt) attempt = await ask(auth, {
+    user, title:'Verify your WSC account', kind:'password', submitLabel:'Continue', description,
+    setup(form) {
+      if (!supported) return;
+      remember = element('input');
+      remember.type = 'checkbox';
+      const label = element('label');
+      label.append(remember, ' Remember my password for morning sign-in on this personal browser profile');
+      form.append(label);
+    },
+    submit: async password => {
+      const next = await attemptPassword(password);
+      if (remember?.checked) pending = new PasswordCredential({id:user.email, password});
+      else if (supported) { try { localStorage.removeItem(key); } catch {} }
+      return next;
+    }
   });
   requireAccount(auth, user);
   const result = await resolveChallenge(auth, attempt, {user});
   requireAccount(auth, user);
+  if (pending) {
+    try {
+      await navigator.credentials.store(pending);
+      requireAccount(auth, user);
+      localStorage.setItem(key, 'yes');
+    } catch { /* Browser policy can require manual password entry. */ }
+  }
   return result;
 }
 
@@ -297,7 +338,7 @@ async function prepareAuthenticator(auth, user) {
 
 export async function verifyWscDay(auth, user, {admin}) {
   requireAccount(auth, user);
-  let result = await verifyPassword(auth, user, 'Enter the WSC password for ' + user.email + '.');
+  let result = await verifyPassword(auth, user, 'Enter the WSC password for ' + user.email + '.', multiFactor(user).enrolledFactors.some(f => f.factorId === TotpMultiFactorGenerator.FACTOR_ID));
   if (admin) {
     await reload(user);
     requireAccount(auth, user);
