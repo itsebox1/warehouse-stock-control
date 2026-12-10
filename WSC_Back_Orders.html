@@ -1797,12 +1797,15 @@ const reportConfig = {"fields":{"number":{"label":"WSC ref"},"customer":{"label"
     rows.sort((a, b) => compareValues(a[reportSortColumn], b[reportSortColumn], reportSortDirection));
     updateSortHeaders(reportHeaders, reportSortColumn, reportSortDirection);
     const body = document.createDocumentFragment();
+    const shownSkus = new Set();
     for (const row of rows) {
       const tr = element('tr');
       for (const column of columns) {
         const format = (activeReport.fields || reportConfig.fields)[column].format;
-        tr.append(element('td', displayReportValue(row, column), format === 'money' || format === 'quantity' ? 'wscp-number' : ''));
+        const repeatedTotal = activeReport === coverageReport && shownSkus.has(row.item) && ['backordered','covered','shortage'].includes(column);
+        tr.append(element('td', repeatedTotal ? '' : displayReportValue(row, column), format === 'money' || format === 'quantity' ? 'wscp-number' : ''));
       }
+      shownSkus.add(row.item);
       body.append(tr);
     }
     ui('report-rows').replaceChildren(body);
@@ -1828,7 +1831,7 @@ const reportConfig = {"fields":{"number":{"label":"WSC ref"},"customer":{"label"
       option.value = column;
       return option;
     }));
-    searchSelect.value = reportSortColumn;
+    searchSelect.value = report === coverageReport ? 'item' : reportSortColumn;
 
     reportHeaders.clear();
     ui('report-head').replaceChildren(...report.columns.map(column => {
@@ -1850,9 +1853,10 @@ const reportConfig = {"fields":{"number":{"label":"WSC ref"},"customer":{"label"
 
   const coverageReport = {
     name:'Back Orders vs Open Purchase Orders', kind:'coverage',
-    columns:['item','backordered','pos','incoming','covered','shortage'],
+    columns:['item','poNumber','ordered','received','outstanding','backordered','covered','shortage'],
     fields:{item:{label:'SKU'}, backordered:{label:'Customer backorder',format:'quantity'},
-      pos:{label:'Supplier purchase orders'}, incoming:{label:'Still due on POs',format:'quantity'},
+      poNumber:{label:'Supplier PO'}, ordered:{label:'Quantity ordered',format:'quantity'},
+      received:{label:'Received quantity',format:'quantity'}, outstanding:{label:'Outstanding on PO',format:'quantity'},
       covered:{label:'Covered by POs',format:'quantity'}, shortage:{label:'Still to order',format:'quantity'}}
   };
   let coverageSequence = 0;
@@ -1886,13 +1890,19 @@ const reportConfig = {"fields":{"number":{"label":"WSC ref"},"customer":{"label"
         if (!supply.has(sku)) supply.set(sku, []);
         supply.get(sku).push(line);
       }
-      activeReportRows = Array.from(demand, ([item, backordered]) => {
+      activeReportRows = [];
+      for (const [item, backordered] of demand) {
         const lines = supply.get(item) || [];
-        const incoming = lines.reduce((n,l) => n+l.outstanding,0);
-        const covered = Math.min(incoming,backordered);
-        const pos = lines.map(l => l.poNumber+' — '+l.ordered+' ordered, '+l.received+' received, '+l.outstanding+' due').join('; ') || 'No open PO';
-        return {item,backordered,pos,incoming,covered,shortage:backordered-covered};
-      });
+        const incoming = lines.reduce((sum, line) => sum + line.outstanding, 0);
+        const covered = Math.min(incoming, backordered);
+        const summary = {item, backordered, covered, shortage: backordered - covered};
+        if (!lines.length) {
+          activeReportRows.push({...summary, poNumber:'No open PO', ordered:0, received:0, outstanding:0});
+        }
+        for (const {poNumber, ordered, received, outstanding} of lines) {
+          activeReportRows.push({...summary, poNumber, ordered, received, outstanding});
+        }
+      }
       status.textContent = file ? 'QuickBooks CSV · '+(data.sourceAsOf || file.name) : 'Live QuickBooks · '+new Date().toLocaleString('en-GB');
       renderReport();
       results.hidden = false;
