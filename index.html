@@ -2086,7 +2086,7 @@ function validateTradeShowFields() {
   
 <script>
 // Keep version.txt in sync with this version so installed apps can pick up releases.
-const WSC_VERSION = "2.0.19";
+const WSC_VERSION = "2.0.20";
 let scanner = null;
 let lookupInProgress = false;
 const productCache = new Map();
@@ -11527,9 +11527,35 @@ window.wscOpenPostageQuotes=async()=>{
     return (hash >>> 0).toString(16).padStart(8, '0');
   }
 
+  // Share an in-flight QuickBooks read and reuse its result briefly within this staff session.
+  const poReads = new Map();
+  function readPO(key, fetchData, refresh = false) {
+    return withStaff(() => {
+      const email = staffEmail();
+      const previous = poReads.get(key);
+      if (previous?.email === email && (!previous.finished || (!refresh && Date.now() < previous.expires))) {
+        return previous.promise;
+      }
+      for (const [name, entry] of poReads) {
+        if (entry.finished && Date.now() >= entry.expires) poReads.delete(name);
+      }
+      const entry = {email, finished:false};
+      entry.promise = fetchData().then(data => {
+        entry.finished = true;
+        entry.expires = Date.now() + 60_000;
+        return data;
+      }).catch(error => {
+        if (poReads.get(key) === entry) poReads.delete(key);
+        throw error;
+      });
+      poReads.set(key, entry);
+      return entry.promise;
+    });
+  }
+
   window.wscBackOrdersBridge = Object.freeze({
     supplierPurchaseOrderCopy(copyId) {
-      return withStaff(async () => {
+      return readPO('copy-' + copyId, async () => {
         const response = await wscAdminRequest('getWSCPermissions', {
           backOrderCustomerRequest:{operation:'openPurchaseOrders', skus:[], copyId}
         }, 60_000);
@@ -11538,13 +11564,16 @@ window.wscOpenPostageQuotes=async()=>{
         return data.copy;
       });
     },
-    openPurchaseOrders(skus) {
-      return withStaff(async () => {
-        const response = await wscAdminRequest('getWSCPermissions', {backOrderCustomerRequest:{operation:'openPurchaseOrders', skus, includeAllOpenItems:true}}, 90_000);
+    openPurchaseOrders(refresh = false) {
+      if (refresh) {
+        for (const key of poReads.keys()) if (key.startsWith('copy-')) poReads.delete(key);
+      }
+      return readPO('all', async () => {
+        const response = await wscAdminRequest('getWSCPermissions', {backOrderCustomerRequest:{operation:'openPurchaseOrders', skus:[], includeAllOpenItems:true}}, 90_000);
         const data = response.backOrderOpenPurchaseOrders;
         if (!data?.success || !Array.isArray(data.lines)) throw Error('Could not read open purchase orders from QuickBooks.');
         return data;
-      });
+      }, refresh);
     },
     isActive,
     noteActivity() { return isActive() && window.wscBatchIdleActivity?.() === true; },
@@ -11601,6 +11630,7 @@ window.wscOpenPostageQuotes=async()=>{
 
   window.wscClearBackOrders = () => {
     generation++;
+    poReads.clear();
     clearInterval(permissionTimer);
     frame.removeAttribute('src');
     ordersLoad = undefined;

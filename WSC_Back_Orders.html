@@ -1615,6 +1615,9 @@ const reportConfig = {"fields":{"number":{"label":"WSC ref"},"customer":{"label"
 
   function showView(next, focus) {
     view = next;
+    if (next === 'reports' && isLive && bridge?.isActive()) {
+      void bridge.openPurchaseOrders().catch(() => {});
+    }
     ui('page-context').textContent = ui(next).querySelector('h1').textContent;
     for (const page of ['office', 'list', 'editor', 'reports', 'report-editor', 'report']) {
       ui(page).hidden = next !== page;
@@ -2020,7 +2023,7 @@ const reportConfig = {"fields":{"number":{"label":"WSC ref"},"customer":{"label"
 
   ui('po-group').onchange = () => { collapsedGroups.clear(); renderReport(); };
   let coverageSequence = 0;
-  async function loadCoverage() {
+  async function loadCoverage(refresh = false) {
     const sequence = ++coverageSequence;
     const current = () => view === 'report' && activeReport === coverageReport && sequence === coverageSequence;
     const status = ui('po-source');
@@ -2029,7 +2032,7 @@ const reportConfig = {"fields":{"number":{"label":"WSC ref"},"customer":{"label"
     ui('report-print').disabled = true;
     status.textContent = 'Checking customer backorders and supplier purchase orders…';
     try {
-      const {orders: saved} = await requestOrders();
+      const [{orders: saved}, data] = await Promise.all([requestOrders(), bridge.openPurchaseOrders(refresh)]);
       if (!current()) return;
       const waiting = new Map();
       const demand = new Map();
@@ -2044,8 +2047,6 @@ const reportConfig = {"fields":{"number":{"label":"WSC ref"},"customer":{"label"
         ordersForSku.set(order, (ordersForSku.get(order) || 0) + qty);
         demand.set(sku, (demand.get(sku) || 0) + qty);
       }
-      const data = await bridge.openPurchaseOrders([...demand.keys()]);
-      if (!current()) return;
       if (data.includesAllOpenItems !== true) throw Error('The full open PO lookup is unavailable. Reload WSC and try again.');
       const supply = new Map();
       for (const line of data.lines) {
@@ -2068,7 +2069,7 @@ const reportConfig = {"fields":{"number":{"label":"WSC ref"},"customer":{"label"
           activeReportRows.push({...summary, hasPO:true, transactionDate, poId, poNumber, ordered, received, outstanding});
         }
       }
-      status.textContent = 'Live QuickBooks · '+new Date().toLocaleString('en-GB');
+      status.textContent = 'QuickBooks checked · '+new Date(data.asOf || Date.now()).toLocaleString('en-GB');
       renderReport();
       results.hidden = false;
       ui('report-print').disabled = false;
@@ -2076,7 +2077,7 @@ const reportConfig = {"fields":{"number":{"label":"WSC ref"},"customer":{"label"
       if (current()) status.textContent = error.message || 'Lookup failed. Try refreshing from QuickBooks.';
     }
   }
-  ui('po-refresh').onclick = () => loadCoverage();
+  ui('po-refresh').onclick = () => loadCoverage(true);
 
   function visibleReports() {
     const templates = builtInReports.map(report => ({...report, ...templatePreferences.get(report.kind)}));
