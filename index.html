@@ -500,7 +500,7 @@ input[type="reset"]:disabled,
 /* Keep the informational globe on Home only. Loading overlays remain unchanged. */
 .about-globe:not(#homePrivacyGlobe),#tradeShowReportGlobe {visibility:hidden!important;}
 </style>
-  <link rel="stylesheet" href="./wsc-page-layout.css?v=2.0.18">
+  <link rel="stylesheet" href="./wsc-page-layout.css?v=2.0.19">
   <style>
   @media screen and (pointer: coarse), screen and (max-width: 767px) {
     #wscDatesAmendScreen {
@@ -707,13 +707,12 @@ input[type="reset"]:disabled,
 </div>
   
   <div id="welcomeScreen" data-wsc-page style="display:none; min-height:calc(100dvh - 48px); flex-direction:column; box-sizing:border-box;">
-  <header class="wsc-page-bar"><strong>Warehouse Stock Control</strong><span id="wscHomePageTitle">Home</span></header>
-
-  <a href="https://sites.google.com/view/warehouse-stock-control/home" target="_blank">
-  <img src="Glossy%20Earth%20with%20Dynamic%20Water%20Splashes.png"
-       class="about-globe" id="homePrivacyGlobe"
-       alt="About Warehouse Stock Control">
-  </a> 
+  <header class="wsc-page-bar">
+    <strong>Warehouse Stock Control</strong><span id="wscHomePageTitle">Home</span>
+    <a class="wsc-home-globe-link" href="https://sites.google.com/view/warehouse-stock-control/home" target="_blank">
+      <img src="Glossy%20Earth%20with%20Dynamic%20Water%20Splashes.png" class="about-globe" id="homePrivacyGlobe" alt="About Warehouse Stock Control">
+    </a>
+  </header>
 
   <div id="wscHomeHeader" data-wsc-home-view="home">
   <h2>Welcome to ITS Europe</h2>
@@ -2087,7 +2086,7 @@ function validateTradeShowFields() {
   
 <script>
 // Keep version.txt in sync with this version so installed apps can pick up releases.
-const WSC_VERSION = "2.0.18";
+const WSC_VERSION = "2.0.19";
 let scanner = null;
 let lookupInProgress = false;
 const productCache = new Map();

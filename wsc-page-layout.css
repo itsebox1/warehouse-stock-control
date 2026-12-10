@@ -43,8 +43,11 @@
   #welcomeScreen.wsc-framed-page { max-width: none; width: 100%; margin-inline: auto; }
   #wscBackOrdersFrame { height: calc(100dvh - 42px) !important; }
   #welcomeScreen:not(.wsc-framed-page) { padding-bottom: 74px !important; }
-  #welcomeScreen > .wsc-page-bar { padding-right: 72px; }
-  #homePrivacyGlobe { position: absolute; top: clamp(8px, 2.5vw, 24px); right: 22px; width: 48px; height: 48px; }
+  #welcomeScreen:has(#wscHomeHeader:not([hidden])) > .wsc-page-bar { min-height: 76px; box-sizing: border-box; flex-wrap: nowrap; }
+  .wsc-home-globe-link { display: flex; margin-inline-start: auto; }
+  #welcomeScreen:has(#wscHomeHeader[hidden]) .wsc-home-globe-link { display: none; }
+  #homePrivacyGlobe { position: static; width: 48px; height: 48px; }
+
 
   [data-wsc-page] button[data-wsc-back] {
     display: inline-block;
@@ -92,7 +95,6 @@
     min-width: 0;
     box-sizing: border-box;
   }
-  #homePrivacyGlobe { right: 22px; }
 }
 
 @media screen and (min-width: 1024px) {
