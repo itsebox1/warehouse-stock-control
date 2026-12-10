@@ -94,3 +94,17 @@
   }
   #homePrivacyGlobe { right: 22px; }
 }
+
+@media screen and (min-width: 1024px) {
+  #welcomeScreen .wsc-manager-entry,
+  #welcomeScreen #wscFavourites,
+  #welcomeScreen [data-wsc-home-view] > :is(.wsc-module, .wsc-manager-action) {
+    box-sizing: border-box;
+    width: max(25%, 17rem);
+    margin-inline: auto;
+  }
+  #welcomeScreen .wsc-manager-entry { display: block; }
+  #welcomeScreen :is(.wsc-manager-entry, .wsc-module-main, #wscFavouritesHeading) {
+    text-align: center;
+  }
+}
