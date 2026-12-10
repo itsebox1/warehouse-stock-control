@@ -1,3 +1,4 @@
+import {installPersonalUnlock} from './wsc-personal-unlock.js?v=2.0.30';
 import { authenticateWscAccount, verifyWscDay } from "./wsc-authenticator.js?v=2.0.11";
 
 const idleLimit = 10 * 60 * 1000;
@@ -89,6 +90,12 @@ export function installWscScreenLock(auth, app) {
     return idToken;
   };
 
+  const deviceUnlock = installPersonalUnlock({
+    auth, hasAccess, run, apply, belongsTo,
+    pinStage: () => view === 'pin' && !unlocked,
+    generation: () => generation
+  });
+
   function paint(next, description = "") {
     view = next;
     const editing = next === "setPin" || next === "resetPin";
@@ -112,10 +119,12 @@ export function installWscScreenLock(auth, app) {
     setup.hidden = !account?.admin || account.enabled !== false || account.requiresMfa;
     byId("dailySetupNote").hidden = setup.hidden;
     message.textContent = description;
+    deviceUnlock.refresh();
   }
 
   function setBusy(busy) {
     activeRequest = busy;
+    byId("deviceUnlock").disabled = busy;
     action.disabled = pin.disabled = confirmation.disabled = forgot.disabled = setup.disabled = busy;
     switchUser.disabled = switching;
   }
@@ -253,6 +262,7 @@ export function installWscScreenLock(auth, app) {
   }));
 
   function discardStaff() {
+    deviceUnlock.close();
     // These selections belonged to the previous user. Saved stock records stay on the server.
     for (const key of ["activeStockTake","activeStockTakePeriod","activeStockCount","activeTradeShow"]) {
       localStorage.removeItem(key);
@@ -367,6 +377,7 @@ export function installWscScreenLock(auth, app) {
     const welcome = byId("welcomeScreen");
     lastActiveHome = welcome.style.display !== "none" && !byId("wscHomeNavigation").hidden &&
       !document.querySelector("dialog[open]") && !document.querySelector("input:focus,textarea:focus,select:focus");
+    deviceUnlock.close();
     app.onLock();
     dialog = createIdleDialog(wakeDialog);
   }

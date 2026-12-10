@@ -560,6 +560,7 @@ input[type="reset"]:disabled,
   }
   </style>
   <link rel="stylesheet" href="./wsc-theme.css?v=2.0.12" media="screen">
+<style>#deviceDialog{width:min(90vw,410px);border:0;border-radius:12px;padding:20px;box-sizing:border-box}#deviceStatus{overflow-wrap:anywhere}#deviceDialog::backdrop{background:#15283c88}</style>
 </head>
 
 <body>
@@ -724,6 +725,7 @@ input[type="reset"]:disabled,
   Forgot PIN?
 </button>
 
+  <button id="deviceUnlock" type="button" hidden>Unlock with this device</button>
   <p id="dailySetupNote" hidden>Daily authenticator verification is awaiting activation.</p>
   <button id="dailySetup" type="button" hidden>Set up daily verification</button>
   <button id="changeUserButton" type="button"
@@ -778,12 +780,21 @@ input[type="reset"]:disabled,
       <div id="wscFavouriteList"></div>
     </section>
   </nav>
+  <dialog id="deviceDialog" aria-labelledby="deviceTitle">
+    <h2 id="deviceTitle">Personal device unlock</h2>
+    <p>Set this up only on a device used exclusively by you.</p>
+    <p id="deviceStatus" role="status"></p>
+    <input id="devicePin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="Current WSC PIN" placeholder="Current WSC PIN" hidden>
+    <button id="deviceConfirm" type="button" hidden></button>
+    <button id="deviceClose" type="button">Close</button>
+  </dialog>
   <dialog id="wscUserDialog" aria-labelledby="wscUserTitle">
     <h2 id="wscUserTitle">Signed-in user</h2>
     <p><strong id="wscUserName"></strong><br><span id="wscUserEmail"></span></p>
     <button id="wscMailboxOpen" type="button" aria-haspopup="dialog" aria-controls="wscMailboxDialog" hidden>Email account</button>
     <button id="wscSignatureOpen" type="button" aria-haspopup="dialog" aria-controls="wscSignatureDialog" hidden>Add Signature</button>
-    <button id="wscUserClose" type="button">Close</button>
+    <button id="deviceSettings" type="button" hidden>Personal device unlock</button>
+  <button id="wscUserClose" type="button">Close</button>
   </dialog>
   <dialog id="wscSignatureDialog" aria-labelledby="wscSignatureTitle">
     <h2 id="wscSignatureTitle">Email signature</h2>
@@ -1169,6 +1180,16 @@ input[type="reset"]:disabled,
       <h2>⚙️ Administrator Settings</h2>
       <p id="wscAdminStatus" role="status">Loading settings…</p>
       <div id="wscAdminControls" style="display:none;">
+        <details><summary>Personal device unlock</summary>
+          <p>Approve only a phone, tablet or PC used exclusively by the named staff member. Revoke approval before anyone else uses it.</p>
+          <label>Staff email <input id="deviceStaff" type="email"></label>
+          <label>Device approval ID <input id="deviceApproval" type="text" maxlength="64" autocomplete="off"></label>
+          <label>Your WSC PIN <input id="deviceAdminPin" type="password" inputmode="numeric" maxlength="4" autocomplete="off"></label>
+          <button type="button" id="approvePersonal">Approve personal device</button>
+          <button type="button" id="revokePersonal">Revoke approval</button>
+          <p role="status" id="deviceAdminStatus"></p>
+        </details>
+
         <button id="wscPdfAdminOpen" type="button" aria-haspopup="dialog" aria-controls="wscPdfAdminDialog" hidden>PDF</button>
         <details class="wsc-admin-section"><summary>Staff function access</summary>
         <div class="wsc-admin-section-body">
@@ -2103,7 +2124,7 @@ function validateTradeShowFields() {
   
 <script>
 // Keep version.txt in sync with this version so installed apps can pick up releases.
-const WSC_VERSION = "2.0.29";
+const WSC_VERSION = "2.0.30";
 let scanner = null;
 let lookupInProgress = false;
 const productCache = new Map();
@@ -8912,7 +8933,7 @@ window.setInterval(() => {
 <script type="module">
   // Import the functions you need from the SDKs you need
   import { initializeApp } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js";
-  import { installWscScreenLock } from "./wsc-screen-lock.js?v=2.0.11";
+  import { installWscScreenLock } from "./wsc-screen-lock.js?v=2.0.30";
   import { getAuth, onAuthStateChanged, sendPasswordResetEmail, signOut } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js";
 // TODO: Add SDKs for Firebase products that you want to use
   // https://firebase.google.com/docs/web/setup#available-libraries
