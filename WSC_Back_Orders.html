@@ -200,6 +200,12 @@
         </form>
       </section>
 
+      <dialog id="wscp-po-copy" aria-labelledby="wscp-po-copy-title">
+        <div class="wscp-heading"><h2 id="wscp-po-copy-title">Supplier purchase order</h2>
+          <button type="button" id="wscp-po-copy-close" class="wscp-secondary" autofocus>Close</button></div>
+        <p id="wscp-po-copy-status" role="status"></p>
+        <div id="wscp-po-copy-body"></div>
+      </dialog>
       <dialog id="wscp-email" aria-labelledby="wscp-email-title">
         <h2 id="wscp-email-title">Email back order PDF</h2>
         <p id="wscp-email-summary"></p>
@@ -358,7 +364,14 @@
   #wscp-po-tools .wscp-report-filters { display:flex; flex-wrap:wrap; align-items:end; gap:12px; }
   #wscp-po-tools .wscp-report-filters label { max-width:18rem; }
   #wscp-report-table .wscp-group-bar { padding:6px 12px; height:auto; text-align:left; }
-  #wscp-report-table .wscp-group-bar button { width:auto; min-width:14ch; white-space:nowrap; }
+  #wsc-back-orders-preview #wscp-report-table .wscp-group-toggle {
+    width:100%; text-align:left; white-space:nowrap; background:transparent; color:white;
+    border:0; border-radius:0; box-shadow:none; padding:6px 0;
+  }
+  #wsc-back-orders-preview #wscp-report-table .wscp-group-toggle:focus-visible { outline:2px solid white; outline-offset:-2px; }
+  #wsc-back-orders-preview #wscp-po-copy { width:min(900px,calc(100% - 24px)); max-height:90vh; overflow:auto; }
+  #wsc-back-orders-preview #wscp-po-copy-body { overflow-x:auto; }
+  #wsc-back-orders-preview .wscp-po-copy-button { background:transparent; color:var(--wscp-text); border:0; padding:0; text-decoration:underline; }
   #wsc-back-orders-preview .wscp-report-filters { margin: 0 0 11px; align-items: end; border-radius: 9px; }
   #wsc-back-orders-preview .wscp-report-filters label { flex: 1 1 190px; }
   #wsc-back-orders-preview .wscp-report-scroll { overflow-x: auto; }
@@ -1889,7 +1902,7 @@ const reportConfig = {"fields":{"number":{"label":"WSC ref"},"customer":{"label"
         cell.className = 'wscp-group-bar';
         const label = lines[0][grouped] ? displayReportValue(lines[0], grouped) : key;
         const collapsed = collapsedGroups.has(key);
-        const toggle = control((collapsed ? '▸ ' : '▾ ') + label + ' (' + lines.length + ')', 'wscp-secondary', () => {
+        const toggle = control((collapsed ? '▸ ' : '▾ ') + label + ' (' + lines.length + ')', 'wscp-group-toggle', () => {
           if (collapsed) collapsedGroups.delete(key);
           else collapsedGroups.add(key);
           renderReport();
@@ -1941,12 +1954,7 @@ const reportConfig = {"fields":{"number":{"label":"WSC ref"},"customer":{"label"
             tr.append(cell);
           } else if (column === 'poNumber' && /^\d+$/.test(row.poId)) {
             const cell = element('td');
-            const link = element('a', row.poNumber);
-            link.href = 'https://qbo.intuit.com/app/purchaseorder?txnId=' + encodeURIComponent(row.poId);
-            link.target = '_blank';
-            link.rel = 'noopener noreferrer';
-            link.title = 'Open supplier PO in QuickBooks';
-            cell.append(link);
+            cell.append(control(row.poNumber, 'wscp-po-copy-button', () => showSupplierCopy(row)));
             tr.append(cell);
           } else {
             tr.append(element('td', displayReportValue(row, column), coverageReport.fields[column].format === 'quantity' ? 'wscp-number' : ''));
@@ -1956,6 +1964,60 @@ const reportConfig = {"fields":{"number":{"label":"WSC ref"},"customer":{"label"
       }
     }
   }
+  let copyRequest = 0;
+  const copyDialog = ui('po-copy');
+  ui('po-copy-close').onclick = () => copyDialog.close();
+  copyDialog.addEventListener('close', () => {
+    copyRequest++;
+    ui('po-copy-body').replaceChildren();
+  });
+
+  async function showSupplierCopy(row) {
+    const request = ++copyRequest;
+    const body = ui('po-copy-body');
+    const status = ui('po-copy-status');
+    body.replaceChildren();
+    ui('po-copy-title').textContent = 'Purchase order ' + row.poNumber;
+    status.textContent = 'Loading purchase order from QuickBooks…';
+    copyDialog.showModal();
+    try {
+      const po = await bridge.supplierPurchaseOrderCopy(row.poId);
+      if (request !== copyRequest || !copyDialog.open) return;
+      const contents = document.createDocumentFragment();
+      const currency = po.currency || '';
+      function money(value) {
+        if (value == null) return '—';
+        return currency ? new Intl.NumberFormat('en-GB', {style:'currency',currency,maximumFractionDigits:6}).format(value) : amounts.format(value);
+      }
+      contents.append(element('strong', po.supplier || 'Supplier purchase order'));
+      for (const [label, value] of [['Date', po.date && displayDate(po.date)], ['Status',po.status],
+        ['Supplier address',po.supplierAddress], ['Ship to',po.shipTo]]) {
+        if (value) contents.append(element('p', label + ': ' + value));
+      }
+      const table = element('table');
+      const header = table.createTHead().insertRow();
+      for (const title of ['Item','Description','Quantity','Unit price','Amount']) header.append(element('th',title));
+      const lines = table.createTBody();
+      function addLines(items) {
+        for (const item of items) {
+          const tr = lines.insertRow();
+          for (const value of [item.item, item.description, item.quantity == null ? '' : amounts.format(item.quantity),
+            money(item.unitPrice), money(item.amount)]) tr.append(element('td',value || '—'));
+          if (item.children?.length) addLines(item.children);
+        }
+      }
+      addLines(po.lines);
+      contents.append(table);
+      if (po.tax != null) contents.append(element('p','Tax: ' + money(po.tax)));
+      if (po.total != null) contents.append(element('p','Order total: ' + money(po.total)));
+      if (po.memo) contents.append(element('p',po.memo));
+      body.replaceChildren(contents);
+      status.textContent = 'ITS Europe Ltd · WSC copy';
+    } catch (error) {
+      if (request === copyRequest && copyDialog.open) status.textContent = error.message || 'Could not load this purchase order.';
+    }
+  }
+
   ui('po-group').onchange = () => { collapsedGroups.clear(); renderReport(); };
   let coverageSequence = 0;
   async function loadCoverage() {
