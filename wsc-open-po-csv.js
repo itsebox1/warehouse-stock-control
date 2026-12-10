@@ -31,19 +31,26 @@
     if (start < 0 || !['ITS Europe Ltd','Open Purchase Order Detail - Nic','All Dates'].every(x => title.includes(x))) {
       throw Error('Export the full ITS Europe Ltd Open Purchase Order Detail - Nic report for All Dates as CSV.');
     }
+    const dateIndex = rows[start].indexOf('Transaction date');
+    let groupDate = '';
     const fields = names.map(name => rows[start].indexOf(name));
     const lines = [];
     let total = false, sourceAsOf = '';
     for (const row of rows.slice(start + 1)) {
       const [sku, poNumber, ...values] = fields.map(i => row[i]);
+      const rawDate = row[dateIndex] || '';
+      const ukDate = rawDate.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s*\(\d+\))?$/);
+      const date = ukDate ? [ukDate[3], ukDate[2].padStart(2,'0'), ukDate[1].padStart(2,'0')].join('-')
+        : /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : '';
       if (!sku && !poNumber) {
+        if (rawDate) groupDate = date;
         if (row[0] === 'TOTAL') total = true;
         if (total && /\d{4}.*\d:\d{2}/.test(row[0] || '')) sourceAsOf = row[0];
         continue;
       }
       if (total || !sku || !poNumber || values.some(v => !/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/.test(v || ''))) throw Error('Invalid purchase order line in the CSV.');
       const [ordered, received, outstanding] = values.map(v => Number(v.replaceAll(',', '')));
-      lines.push({sku, poNumber, ordered, received, outstanding});
+      lines.push({transactionDate:date || (!rawDate ? groupDate : ''), sku, poNumber, ordered, received, outstanding});
     }
     if (!total) throw Error('The CSV is missing its report total.');
     return {success:true, lines, sourceAsOf};

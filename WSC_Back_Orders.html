@@ -114,6 +114,7 @@
         <div id="wscp-po-tools" hidden><div class="wscp-report-filters">
           <button type="button" class="wscp-secondary" id="wscp-po-refresh">Refresh from QuickBooks</button>
           <label>Use QuickBooks report CSV <input type="file" accept=".csv,text/csv" id="wscp-po-file"></label></div>
+          <label><input type="checkbox" id="wscp-po-group" checked> Group by transaction date</label>
           <p id="wscp-po-source" role="status"></p></div>
         <p id="wscp-report-print-status" role="status" hidden></p>
         <div class="wscp-filters wscp-report-filters">
@@ -1775,6 +1776,7 @@ const reportConfig = {"fields":{"number":{"label":"WSC ref"},"customer":{"label"
     switch ((activeReport.fields || reportConfig.fields)[column].format) {
       case 'money': return formatMoney(value, row.currency);
       case 'quantity': return amounts.format(value);
+      case 'poDate': return value.split('-').reverse().join('/');
       case 'date': return displayDate(value);
       default: return String(value);
     }
@@ -1797,15 +1799,13 @@ const reportConfig = {"fields":{"number":{"label":"WSC ref"},"customer":{"label"
     rows.sort((a, b) => compareValues(a[reportSortColumn], b[reportSortColumn], reportSortDirection));
     updateSortHeaders(reportHeaders, reportSortColumn, reportSortDirection);
     const body = document.createDocumentFragment();
-    const shownSkus = new Set();
-    for (const row of rows) {
+    if (activeReport === coverageReport) renderCoverageRows(body, rows);
+    else for (const row of rows) {
       const tr = element('tr');
       for (const column of columns) {
         const format = (activeReport.fields || reportConfig.fields)[column].format;
-        const repeatedTotal = activeReport === coverageReport && shownSkus.has(row.item) && ['backordered','covered','shortage'].includes(column);
-        tr.append(element('td', repeatedTotal ? '' : displayReportValue(row, column), format === 'money' || format === 'quantity' ? 'wscp-number' : ''));
+        tr.append(element('td', displayReportValue(row, column), format === 'money' || format === 'quantity' ? 'wscp-number' : ''));
       }
-      shownSkus.add(row.item);
       body.append(tr);
     }
     ui('report-rows').replaceChildren(body);
@@ -1821,12 +1821,12 @@ const reportConfig = {"fields":{"number":{"label":"WSC ref"},"customer":{"label"
     ui("report-print").disabled = report === coverageReport;
     activeReport = report;
     activeReportRows = rows;
-    reportSortColumn = report === coverageReport ? "shortage" : report.columns[0];
-    reportSortDirection = report === coverageReport ? -1 : 1;
+    reportSortColumn = report.columns[0];
+    reportSortDirection = 1;
     ui('report-title').textContent = report.name;
     ui('report-search').value = '';
     const searchSelect = ui('report-search-column');
-    searchSelect.replaceChildren(...report.columns.map(column => {
+    searchSelect.replaceChildren(...report.columns.filter(column => column !== "detail").map(column => {
       const option = element('option', reportLabel(report, column));
       option.value = column;
       return option;
@@ -1838,6 +1838,7 @@ const reportConfig = {"fields":{"number":{"label":"WSC ref"},"customer":{"label"
       const format = (activeReport.fields || reportConfig.fields)[column].format;
       const header = element('th', null, format === 'money' || format === 'quantity' ? 'wscp-number' : '');
       header.scope = 'col';
+      if (column === 'detail') { header.textContent = 'Detail'; return header; }
       header.append(sortButton(reportLabel(report, column), () => {
         reportSortDirection = column === reportSortColumn ? -reportSortDirection : 1;
         reportSortColumn = column;
@@ -1853,12 +1854,84 @@ const reportConfig = {"fields":{"number":{"label":"WSC ref"},"customer":{"label"
 
   const coverageReport = {
     name:'Back Orders vs Open Purchase Orders', kind:'coverage',
-    columns:['item','poNumber','ordered','received','outstanding','backordered','covered','shortage'],
-    fields:{item:{label:'SKU'}, backordered:{label:'Customer backorder',format:'quantity'},
-      poNumber:{label:'Supplier PO'}, ordered:{label:'Quantity ordered',format:'quantity'},
-      received:{label:'Received quantity',format:'quantity'}, outstanding:{label:'Outstanding on PO',format:'quantity'},
+    columns:['transactionDate','item','poNumber','ordered','received','backordered','detail'],
+    fields:{transactionDate:{label:'Transaction date',format:'poDate'}, detail:{label:'Detail'}, item:{label:'SKU'}, backordered:{label:'Customer Backorder',format:'quantity'},
+      poNumber:{label:'Supplier PO'}, ordered:{label:'Quantity Ordered',format:'quantity'},
+      received:{label:'Received Quantity',format:'quantity'}, outstanding:{label:'Outstanding on PO',format:'quantity'},
       covered:{label:'Covered by POs',format:'quantity'}, shortage:{label:'Still to order',format:'quantity'}}
   };
+  const collapsedDates = new Set();
+
+  function renderCoverageRows(body, rows) {
+    const groups = new Map();
+    const grouped = ui('po-group').checked;
+    for (const row of rows) {
+      const key = grouped ? row.transactionDate || (row.hasPO ? 'Date unavailable' : 'No open PO') : '';
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(row);
+    }
+    for (const [key, lines] of groups) {
+      if (grouped) {
+        const heading = element('tr');
+        const cell = element('th');
+        cell.colSpan = coverageReport.columns.length;
+        const label = lines[0].transactionDate ? displayReportValue(lines[0], 'transactionDate') : key;
+        const collapsed = collapsedDates.has(key);
+        const toggle = control((collapsed ? '▸ ' : '▾ ') + label + ' (' + lines.length + ')', 'wscp-secondary', () => {
+          if (collapsed) collapsedDates.delete(key);
+          else collapsedDates.add(key);
+          renderReport();
+          ui('report-rows').querySelectorAll('[data-group]').forEach(button => {
+            if (button.dataset.group === key) button.focus();
+          });
+        });
+        toggle.dataset.group = key;
+        toggle.setAttribute('aria-expanded', String(!collapsed));
+        cell.append(toggle);
+        heading.append(cell);
+        body.append(heading);
+        if (collapsed) continue;
+      }
+      for (const row of lines) {
+        const tr = element('tr');
+        const detail = element('tr');
+        detail.hidden = true;
+        for (const column of coverageReport.columns) {
+          if (column === 'detail') {
+            const cell = element('td');
+            const button = control('Detail', 'wscp-secondary', () => {
+              detail.hidden = !detail.hidden;
+              button.setAttribute('aria-expanded', String(!detail.hidden));
+              if (!detail.hidden && !detail.firstChild) {
+                const panel = element('td');
+                panel.colSpan = coverageReport.columns.length;
+                panel.append(element('p', 'Outstanding on PO: ' + amounts.format(row.outstanding)
+                  + ' · Covered by POs (all POs for this SKU): ' + amounts.format(row.covered)
+                  + ' · Still to order: ' + amounts.format(row.shortage)));
+                panel.append(element('strong', 'Customers waiting for ' + row.item));
+                const list = element('ul');
+                for (const [order, qty] of row.waiting) {
+                  const entry = element('li');
+                  entry.append(control(companyName(order) + ' · ' + orderId(order.number) + ' · ' + amounts.format(qty) + ' waiting',
+                    'wscp-secondary', () => openOrder(order)));
+                  list.append(entry);
+                }
+                panel.append(list);
+                detail.append(panel);
+              }
+            });
+            button.setAttribute('aria-expanded', 'false');
+            cell.append(button);
+            tr.append(cell);
+          } else {
+            tr.append(element('td', displayReportValue(row, column), coverageReport.fields[column].format === 'quantity' ? 'wscp-number' : ''));
+          }
+        }
+        body.append(tr, detail);
+      }
+    }
+  }
+  ui('po-group').onchange = renderReport;
   let coverageSequence = 0;
   async function loadCoverage(file) {
     const sequence = ++coverageSequence;
@@ -1871,6 +1944,7 @@ const reportConfig = {"fields":{"number":{"label":"WSC ref"},"customer":{"label"
     try {
       const {orders: saved} = await requestOrders();
       if (!current()) return;
+      const waiting = new Map();
       const demand = new Map();
       for (const order of saved) for (const line of order.lines) {
         const qty = Number(remaining(line));
@@ -1878,6 +1952,9 @@ const reportConfig = {"fields":{"number":{"label":"WSC ref"},"customer":{"label"
         if (!qty) continue;
         const sku = String(line.sku || '').trim().toUpperCase();
         if (!sku) throw Error('A customer backorder is missing its SKU.');
+        if (!waiting.has(sku)) waiting.set(sku, new Map());
+        const ordersForSku = waiting.get(sku);
+        ordersForSku.set(order, (ordersForSku.get(order) || 0) + qty);
         demand.set(sku, (demand.get(sku) || 0) + qty);
       }
       if (!demand.size) {status.textContent = 'No products are currently backordered.'; return;}
@@ -1895,12 +1972,12 @@ const reportConfig = {"fields":{"number":{"label":"WSC ref"},"customer":{"label"
         const lines = supply.get(item) || [];
         const incoming = lines.reduce((sum, line) => sum + line.outstanding, 0);
         const covered = Math.min(incoming, backordered);
-        const summary = {item, backordered, covered, shortage: backordered - covered};
+        const summary = {item, waiting:waiting.get(item), backordered, covered, shortage: backordered - covered};
         if (!lines.length) {
           activeReportRows.push({...summary, poNumber:'No open PO', ordered:0, received:0, outstanding:0});
         }
-        for (const {poNumber, ordered, received, outstanding} of lines) {
-          activeReportRows.push({...summary, poNumber, ordered, received, outstanding});
+        for (const {transactionDate, poNumber, ordered, received, outstanding} of lines) {
+          activeReportRows.push({...summary, hasPO:true, transactionDate, poNumber, ordered, received, outstanding});
         }
       }
       status.textContent = file ? 'QuickBooks CSV · '+(data.sourceAsOf || file.name) : 'Live QuickBooks · '+new Date().toLocaleString('en-GB');
