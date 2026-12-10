@@ -407,7 +407,10 @@
   #wscp-table .wscp-sort:hover { text-decoration: underline; }
   #wsc-back-orders-preview .wscp-action { text-align: right; }
   #wsc-back-orders-preview .wscp-order-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
-  #wsc-back-orders-preview .wscp-order-actions button { padding: 6px 11px; min-height: 36px; }
+  #wsc-back-orders-preview .wscp-order-actions button {
+    display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0;
+  }
+  #wsc-back-orders-preview .wscp-order-actions button span { font: 600 23px/1 Arial, sans-serif; }
   #wsc-back-orders-preview .wscp-nowrap { white-space: nowrap; }
   #wsc-back-orders-preview .wscp-list-detail { display: none; margin-top: 3px; color: var(--wscp-muted); font-size: 12px; }
   #wsc-back-orders-preview .wscp-state { display: inline-block; border-radius: 5px; padding: 2px 7px; background: var(--wscp-tint); color: var(--wscp-blue); font-size: 12px; white-space: nowrap; }
@@ -1498,6 +1501,16 @@ const reportConfig = {"fields":{"number":{"label":"WSC ref"},"customer":{"label"
     return node;
   }
 
+  function orderActionButton(symbol, label, onClick) {
+    const button = control(null, 'wscp-secondary', onClick);
+    button.title = label;
+    button.setAttribute('aria-label', label);
+    const icon = element('span', symbol);
+    icon.setAttribute('aria-hidden', 'true');
+    button.append(icon);
+    return button;
+  }
+
   function sortButton(label, onClick) {
     const button = control(label, 'wscp-sort', onClick);
     const arrow = element('span');
@@ -1703,11 +1716,10 @@ const reportConfig = {"fields":{"number":{"label":"WSC ref"},"customer":{"label"
       stateCell.append(element('span', status, 'wscp-state' + (qty ? '' : ' wscp-state-done')));
       const action = element('td', null, 'wscp-action');
       const buttons = element('div', null, 'wscp-order-actions');
-      const edit = control('Edit', 'wscp-secondary', () => openOrder(order));
-      const complete = control('Complete', 'wscp-secondary', () => openCompletion(order));
-      edit.setAttribute('aria-label', 'Edit ' + id + ' for ' + company);
-      complete.setAttribute('aria-label', 'Complete ' + id + ' for ' + company);
-      buttons.append(edit, complete);
+      buttons.append(
+        orderActionButton('✎', 'Edit ' + id + ' for ' + company, () => openOrder(order)),
+        orderActionButton('✓', 'Complete ' + id + ' for ' + company, () => openCompletion(order))
+      );
       action.append(buttons);
       row.append(companyCell, element('td', id, 'wscp-wide wscp-nowrap'), element('td', references || '—', 'wscp-wide'),
         element('td', displayDate(date), 'wscp-wide wscp-order-date wscp-nowrap'),
