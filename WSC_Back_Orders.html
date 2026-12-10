@@ -56,6 +56,7 @@
             </div>
           </div>
           <div id="wscp-notice" class="wscp-notice" role="status"></div>
+          <div id="wscp-invoice-status" class="wscp-pad" role="status" hidden></div>
           <div id="wscp-list-count" class="wscp-list-count" aria-live="polite">Loading saved back orders…</div>
           <div id="wscp-load-error" class="wscp-pad" hidden>
             <div id="wscp-load-message" class="wscp-error" role="alert"></div>
@@ -236,6 +237,15 @@
           <button type="button" id="wscp-leave" class="wscp-primary cursor-interaction">Discard changes</button>
         </div>
       </dialog>
+      <dialog id="wscp-invoice-review" aria-labelledby="wscp-invoice-review-title">
+        <div class="wscp-heading">
+          <h2 id="wscp-invoice-review-title">QuickBooks invoice review</h2>
+          <button type="button" id="wscp-review-close" class="wscp-secondary" autofocus>Close</button>
+        </div>
+        <p id="wscp-review-status" role="status"></p>
+        <button type="button" id="wscp-review-retry" class="wscp-secondary" hidden>Refresh invoice review</button>
+        <div id="wscp-review-items"></div>
+      </dialog>
       <dialog id="wscp-complete" aria-labelledby="wscp-complete-title" aria-describedby="wscp-complete-detail">
         <h2 id="wscp-complete-title">Complete back order?</h2>
         <p id="wscp-complete-detail"></p>
@@ -351,7 +361,16 @@
   #wsc-back-orders-preview .wscp-company-link:hover { text-decoration: underline; }
   #wsc-back-orders-preview .wscp-delivery-match { background: var(--wscp-delivery); }
   #wsc-back-orders-preview :is(.wscp-delivery-match > td:first-child, .wscp-line.wscp-delivery-match) { box-shadow: inset 4px 0 var(--wscp-delivery-border); }
-  #wsc-back-orders-preview .wscp-delivery-label { display: block; color: #594619; font-size: .8rem; font-weight: 700; }
+  #wsc-back-orders-preview .wscp-invoice-info {
+    min-width: 44px; min-height: 44px; margin-inline-start: 3px; padding: 4px; border: 0;
+    background: transparent; color: #614600; font-size: 21px; vertical-align: middle;
+  }
+  #wsc-back-orders-preview #wscp-invoice-review { width: min(570px, calc(100% - 24px)); }
+  #wsc-back-orders-preview .wscp-review-line { margin: 12px 0; padding: 10px; min-width: 0; border: 1px solid var(--wscp-line); border-radius: 8px; }
+  #wsc-back-orders-preview .wscp-review-line legend { padding: 0 5px; font-weight: 700; }
+  #wsc-back-orders-preview .wscp-review-line p { margin: 0 0 8px; }
+  #wsc-back-orders-preview .wscp-review-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  #wsc-back-orders-preview .wscp-review-actions input { width: 6em; }
   #wsc-back-orders-preview .wscp-number { text-align: right; font-variant-numeric: tabular-nums; }
   #wsc-back-orders-preview .wscp-report-load-error, #wsc-back-orders-preview #wscp-report-notice { margin-top: 12px; }
   #wsc-back-orders-preview .wscp-report-picker-actions { margin-top: 12px; }
@@ -1462,9 +1481,12 @@ const reportConfig = {"fields":{"number":{"label":"WSC ref"},"customer":{"label"
   let listSortColumn = 'date';
   let listSortDirection = -1;
   const listHeaders = new Map();
-  let deliveryMatches = new Map();
-  let deliveryMatchKey;
-  let refreshingDeliveryMatches = false;
+  let invoiceReviews = [];
+  let reviewsRead = 0;
+  let pendingPoll = false;
+  let reviewOrderNumber;
+  const reviewInputs = new Map();
+  let savingReview = false;
   let draft = null;
   let draftRequestId;
   let unconfirmedSave;
@@ -1577,37 +1599,193 @@ const reportConfig = {"fields":{"number":{"label":"WSC ref"},"customer":{"label"
     return requestJson(url, 'saved back orders', method, body);
   }
 
-  function setDeliveryMatches(matches) {
-    if (!Array.isArray(matches)) return false;
-    const key = JSON.stringify(matches.map(({number, sku}) => number + ':' + sku).sort());
-    if (key === deliveryMatchKey) return false;
-    deliveryMatchKey = key;
-    deliveryMatches = new Map();
-    for (const {number, sku} of matches) {
-      if (!deliveryMatches.has(number)) deliveryMatches.set(number, new Set());
-      deliveryMatches.get(number).add(sku);
-    }
-    return true;
+  function matchesOrder(review, number, lineIndex) {
+    return review.candidates.some(c => c.orderNumber === number && (lineIndex == null || c.lineIndex === lineIndex));
   }
 
-  function hasDeliveryMatch(order, line) {
-    return remaining(line) > 0 && (deliveryMatches.get(order.number)?.has(line.sku.trim().toUpperCase()) ?? false);
+  function invoiceInfoButton(number, item) {
+    const label = 'Review QuickBooks invoice for ' + (item ? item + ' on ' : '') + orderId(number);
+    const button = control('ⓘ', 'wscp-invoice-info', () => openInvoiceReview(number));
+    button.title = label;
+    button.setAttribute('aria-label', label);
+    button.setAttribute('aria-haspopup', 'dialog');
+    return button;
   }
 
-  async function refreshDeliveryMatches() {
-    if (!ordersLoaded || refreshingDeliveryMatches || document.hidden ||
-        (isLive && !bridge?.isActive()) || !['list', 'editor'].includes(view)) return;
-    refreshingDeliveryMatches = true;
+  async function readInvoiceReviews() {
+    const result = await requestJson('/api/invoice-reviews', 'QuickBooks invoice reviews');
+    if (!Array.isArray(result?.reviews)) throw new Error('Could not read QuickBooks invoice reviews.');
+    return result.reviews;
+  }
+
+  function setInvoiceReviews(reviews) {
+    if (JSON.stringify(reviews) === JSON.stringify(invoiceReviews)) return;
+    invoiceReviews = reviews;
+    renderList();
+    if (view === 'editor' && draft) updateOrderAmounts();
+  }
+
+  async function pollInvoiceReviews() {
+    if (!isLive || !ordersLoaded || pendingPoll || document.hidden || !bridge?.isActive() ||
+        !['list','editor'].includes(view) || ui('invoice-review').open) return;
+    pendingPoll = true;
+    const seq = ++reviewsRead;
     try {
-      const {deliveryMatches: matches} = await requestJson('/api/delivery-check', 'delivery matches');
-      if (setDeliveryMatches(matches)) {
-        renderList();
-        if (view === 'editor' && draft) updateOrderAmounts();
-      }
+      const reviews = await readInvoiceReviews();
+      if (seq !== reviewsRead) return;
+      setInvoiceReviews(reviews);
+      ui('invoice-status').hidden = true;
     } catch {
-      // Keep the last known matches if the check cannot run.
-    } finally {
-      refreshingDeliveryMatches = false;
+      if (seq === reviewsRead) {
+        ui('invoice-status').textContent = 'Invoice matches could not be refreshed. WSC will try again.';
+        ui('invoice-status').hidden = false;
+      }
+    } finally { pendingPoll = false; }
+  }
+
+  function reviewCandidateLabel(c) {
+    return orderId(c.orderNumber) + ' · ' + (c.poRef ? 'PO ' + c.poRef : 'No PO reference') +
+      ' · line ' + (c.lineIndex + 1) + ' · ' + amounts.format(c.outstanding) + ' outstanding';
+  }
+
+  function reviewInputKey(review) {
+    return JSON.stringify([review.realmId, review.invoiceId, review.lineId, review.invoiceVersion]);
+  }
+
+  function invoiceReviewLine(review) {
+    const group = element('fieldset', null, 'wscp-review-line');
+    group.append(element('legend', review.sku));
+    group.append(element('p', 'Invoiced: ' + amounts.format(review.invoiceQty) + (review.poRef ? ' · Customer PO ' + review.poRef : '')));
+    const choice = element('select');
+    const candidates = review.candidates;
+    choice.add(new Option('Choose a back-order line', ''));
+    candidates.forEach((c, n) => choice.add(new Option(reviewCandidateLabel(c), String(n))));
+    const suggested = review.suggested || (candidates.length === 1 ? candidates[0] : null);
+    const initial = candidates.findIndex(c => c.orderNumber === suggested?.orderNumber && c.lineIndex === suggested?.lineIndex);
+    choice.value = initial >= 0 ? String(initial) : '';
+    const choiceLabel = element('label', 'Back-order line', 'wscp-field');
+    choiceLabel.append(choice);
+    group.append(choiceLabel);
+    const actions = element('div', null, 'wscp-review-actions');
+    const qty = element('input');
+    Object.assign(qty, {type:'number', min:'1', step:'1', required:true, inputMode:'numeric'});
+    qty.setAttribute('aria-label', 'Quantity to apply for ' + review.sku);
+    const of = element('span');
+    const candidate = () => choice.value === '' ? null : candidates[Number(choice.value)];
+    const yes = control('Yes', 'wscp-primary', () => {
+      const c = candidate();
+      if (!c || !qty.reportValidity()) return;
+      void decideInvoiceReview(review, 'yes', {orderNumber:c.orderNumber, lineIndex:c.lineIndex, revision:c.revision, qty:qty.valueAsNumber});
+    });
+    const no = control('No', 'wscp-secondary', () => void decideInvoiceReview(review, 'no'));
+    yes.setAttribute('aria-label', 'Yes, apply quantity for ' + review.sku);
+    no.setAttribute('aria-label', 'No, dismiss invoice item ' + review.sku);
+    function updateLimit() {
+      const c = candidate();
+      qty.max = c ? String(Math.min(c.outstanding, Math.floor(review.invoiceQty))) : '';
+      qty.value = qty.max;
+      qty.disabled = yes.disabled = !c;
+      of.textContent = c ? 'of ' + amounts.format(c.outstanding) + ' outstanding' : '';
+    }
+    const inputKey = reviewInputKey(review);
+    function remember() {
+      const c = candidate();
+      reviewInputs.set(inputKey, {orderNumber:c?.orderNumber, lineIndex:c?.lineIndex, revision:c?.revision, qty:qty.value});
+    }
+    const typed = reviewInputs.get(inputKey);
+    if (typed) {
+      const n = candidates.findIndex(c => c.orderNumber === typed.orderNumber &&
+        c.lineIndex === typed.lineIndex && c.revision === typed.revision);
+      choice.value = n >= 0 ? String(n) : '';
+    }
+    updateLimit();
+    if (typed && candidate()) qty.value = typed.qty;
+    choice.addEventListener('change', () => { updateLimit(); remember(); });
+    qty.addEventListener('input', remember);
+    actions.append(qty, of, yes, no);
+    group.append(actions);
+    if (candidates.length > 1) group.append(element('small', 'No dismisses this invoice item for all listed back orders.'));
+    group.disabled = view === 'editor' && (dirty || ui('form').inert || !!unconfirmedSave);
+    return group;
+  }
+
+  function renderInvoiceReview(message = '') {
+    const body = ui('review-items');
+    body.replaceChildren();
+    const pending = invoiceReviews.filter(r => matchesOrder(r, reviewOrderNumber));
+    const invoices = new Map();
+    for (const review of pending) {
+      const key = JSON.stringify([review.realmId, review.invoiceId]);
+      if (!invoices.has(key)) {
+        const invoice = element('section');
+        invoice.append(element('h3', 'Invoice ' + review.invoiceNumber + ' has the following back ordered items'));
+        invoices.set(key, invoice);
+        body.append(invoice);
+      }
+      invoices.get(key).append(invoiceReviewLine(review));
+    }
+    const summary = !pending.length ? 'No invoice items are waiting for review on this back order.' :
+      view === 'editor' && (dirty || ui('form').inert || !!unconfirmedSave) ? 'Save or discard your edits before confirming an invoice item.' : '';
+    ui('review-status').textContent = [message, summary].filter(Boolean).join(' ');
+  }
+
+  async function reloadInvoiceReview(message = '') {
+    const seq = ++reviewsRead;
+    const body = ui('review-items');
+    body.replaceChildren();
+    ui('review-retry').hidden = true;
+    ui('review-status').textContent = [message, 'Refreshing invoice review…'].filter(Boolean).join(' ');
+    try {
+      const [reviews, snapshot] = await Promise.all([readInvoiceReviews(), requestOrders()]);
+      if (seq !== reviewsRead || !ui('invoice-review').open) return;
+      if (!Array.isArray(snapshot?.orders)) throw new Error('Could not refresh the outstanding quantities.');
+      orders = snapshot.orders;
+      setInvoiceReviews(reviews);
+      renderList();
+      if (view === 'editor' && draft && !dirty && !unconfirmedSave && !ui('form').inert) {
+        const updated = orders.find(o => o.number === draft.number);
+        if (!updated) finishEditor('list');
+        else if (updated.revision !== draft.revision) openOrder(updated);
+      }
+      ui('invoice-status').hidden = true;
+      renderInvoiceReview(message);
+    } catch (error) {
+      if (seq !== reviewsRead || !ui('invoice-review').open) return;
+      ui('review-status').textContent = [message, error.message || 'Invoice review could not be refreshed.'].filter(Boolean).join(' ');
+      ui('review-retry').hidden = false;
+    }
+  }
+
+  function openInvoiceReview(number) {
+    reviewOrderNumber = number;
+    reviewInputs.clear();
+    ui('invoice-review-title').textContent = 'QuickBooks invoices · ' + orderId(number);
+    ui('invoice-review').showModal();
+    void reloadInvoiceReview();
+  }
+
+  async function decideInvoiceReview(review, decision, allocation = {}) {
+    if (savingReview || (view === 'editor' && (dirty || unconfirmedSave || ui('form').inert))) return;
+    savingReview = true;
+    ui('review-items').inert = ui('review-close').disabled = true;
+    ui('review-status').textContent = 'Saving your decision…';
+    const {realmId, invoiceId, lineId, invoiceVersion} = review;
+    let message;
+    try {
+      const result = await requestJson('/api/invoice-reviews', 'invoice decision', 'POST',
+        {realmId, invoiceId, lineId, invoiceVersion, decision, ...allocation});
+      if (result?.ok !== true) throw new Error('WSC could not confirm the decision.');
+      reviewInputs.delete(reviewInputKey(review));
+      message = decision === 'yes' ? 'Applied ' + amounts.format(allocation.qty) + ' of ' + review.sku +
+        ' to ' + orderId(allocation.orderNumber) + '.' : 'Dismissed ' + review.sku + ' on invoice ' + review.invoiceNumber + '.';
+    } catch (error) {
+      message = error.message || 'WSC could not confirm the decision. Check the latest quantities.';
+    }
+    try { await reloadInvoiceReview(message); }
+    finally {
+      savingReview = false;
+      ui('review-items').inert = ui('review-close').disabled = false;
+      ui('review-close').focus();
     }
   }
 
@@ -1618,11 +1796,11 @@ const reportConfig = {"fields":{"number":{"label":"WSC ref"},"customer":{"label"
       const result = await requestOrders();
       if (!Array.isArray(result.orders)) throw new Error('Could not read saved back orders. Try again.');
       orders = result.orders;
-      setDeliveryMatches(result.deliveryMatches);
       ordersLoaded = true;
       ui('add').disabled = false;
       ui('reports-open').disabled = false;
       renderList();
+      void pollInvoiceReviews();
     } catch (error) {
       ui('list-count').textContent = '';
       ui('load-message').textContent = error.message;
@@ -1705,13 +1883,13 @@ const reportConfig = {"fields":{"number":{"label":"WSC ref"},"customer":{"label"
     direction.title = nextDirection;
 
     const rows = shown.map(({order, company, references, id, qty, status, date}) => {
-      const onDelivery = order.lines.some(line => hasDeliveryMatch(order, line));
-      const row = element('tr', null, onDelivery ? 'wscp-delivery-match' : '');
+      const hasInvoice = invoiceReviews.some(review => matchesOrder(review, order.number));
+      const row = element('tr', null, hasInvoice ? 'wscp-delivery-match' : '');
       const companyCell = element('td');
       companyCell.append(control(company, 'wscp-link wscp-company-link', () => openOrder(order)), element('small',
         [id, references, qty ? '' : status].filter(Boolean).join(' · '),
         'wscp-list-detail'));
-      if (onDelivery) companyCell.append(element('small', 'Item on delivery invoice', 'wscp-delivery-label'));
+      if (hasInvoice) companyCell.append(invoiceInfoButton(order.number));
       const stateCell = element('td', null, 'wscp-wide');
       stateCell.append(element('span', status, 'wscp-state' + (qty ? '' : ' wscp-state-done')));
       const action = element('td', null, 'wscp-action');
@@ -2189,10 +2367,9 @@ const reportConfig = {"fields":{"number":{"label":"WSC ref"},"customer":{"label"
     const status = ui('report-notice');
     status.textContent = 'Loading current back orders…';
     try {
-      const {orders: currentOrders, deliveryMatches: matches} = await requestOrders();
+      const {orders: currentOrders} = await requestOrders();
       if (!Array.isArray(currentOrders)) throw new Error('Could not read saved back orders. Try again.');
       orders = currentOrders;
-      setDeliveryMatches(matches);
       renderList();
       status.textContent = '';
       if (view === 'reports') openReport(report);
@@ -2600,9 +2777,10 @@ const reportConfig = {"fields":{"number":{"label":"WSC ref"},"customer":{"label"
     for (const [index, line] of draft.lines.entries()) {
       const amount = itemTotalAmount(line.backordered, priceInMinorUnits(line.price));
       const row = rows[index];
-      const onDelivery = hasDeliveryMatch(draft, line);
-      row.classList.toggle('wscp-delivery-match', onDelivery);
-      row.querySelector('.wscp-delivery-label').hidden = !onDelivery;
+      const hasInvoice = invoiceReviews.some(review => review.sku.trim().toUpperCase() === line.sku.trim().toUpperCase() &&
+        matchesOrder(review, draft.number, index));
+      row.classList.toggle('wscp-delivery-match', hasInvoice);
+      row.querySelector('.wscp-invoice-info').hidden = !hasInvoice;
       const output = row.querySelector('output');
       const formatted = formatMoney(amount, currency);
       if (output.value !== formatted) output.value = formatted;
@@ -2619,9 +2797,9 @@ const reportConfig = {"fields":{"number":{"label":"WSC ref"},"customer":{"label"
       const name = element('div', null, 'wscp-item');
       name.append(element('strong', line.sku));
       if (line.name) name.append(element('span', line.name));
-      const deliveryLabel = element('small', 'On delivery invoice', 'wscp-delivery-label');
-      deliveryLabel.hidden = true;
-      name.append(deliveryLabel);
+      const invoiceInfo = invoiceInfoButton(draft.number, line.sku);
+      invoiceInfo.hidden = true;
+      name.append(invoiceInfo);
       const amount = element('output');
       amount.setAttribute('aria-label', 'Item Total Amount, line ' + (index + 1));
       const amountLabel = element('label', 'Item Total Amount', 'wscp-field');
@@ -3042,8 +3220,14 @@ const reportConfig = {"fields":{"number":{"label":"WSC ref"},"customer":{"label"
   updateBackMenu(view);
   renderReportMenu();
   void loadOrders();
-  document.addEventListener('visibilitychange', refreshDeliveryMatches);
-  window.setInterval(refreshDeliveryMatches, isLive ? 30000 : 15000);
+  ui('review-close').addEventListener('click', () => ui('invoice-review').close());
+  ui('review-retry').addEventListener('click', () => void reloadInvoiceReview());
+  ui('invoice-review').addEventListener('cancel', e => { if (savingReview) e.preventDefault(); });
+  ui('invoice-review').addEventListener('close', () => { ++reviewsRead; });
+  if (isLive) {
+    document.addEventListener('visibilitychange', pollInvoiceReviews);
+    window.setInterval(pollInvoiceReviews, 30000);
+  }
 })();
 </script>
 

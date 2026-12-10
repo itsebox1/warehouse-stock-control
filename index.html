@@ -1421,7 +1421,7 @@ onclick="addDeliveryExtraProduct()">
 </div>
 
   <p id="deliveryReviewMessage"></p>
-  <div id="deliveryBackOrdersNotice" hidden style="margin:12px 0;padding:10px 12px;background:#fff8df;border-left:4px solid #d2a443;border-radius:5px;color:#594619;">
+  <div id="deliveryBackOrdersNotice" hidden style="margin:12px 0;padding:10px 12px;background:#eef4f8;border-left:4px solid #4d758b;border-radius:5px;color:#243f50;">
     <span id="deliveryBackOrdersStatus" role="status"></span>
     <button id="deliveryBackOrdersRetry" type="button" hidden style="width:auto;">Retry check</button>
   </div>
@@ -2064,7 +2064,7 @@ function validateTradeShowFields() {
   
 <script>
 // Keep version.txt in sync with this version so installed apps can pick up releases.
-const WSC_VERSION = "2.0.26";
+const WSC_VERSION = "2.0.27";
 let scanner = null;
 let lookupInProgress = false;
 const productCache = new Map();
@@ -4893,7 +4893,7 @@ async function checkDeliveryBackOrders(invoice, products) {
   const retry = document.getElementById('deliveryBackOrdersRetry');
   notice.hidden = false;
   retry.hidden = true;
-  status.textContent = 'Checking Back Orders…';
+  status.textContent = 'Checking back orders for the delivered SKUs…';
   try {
     const idToken = await window.getCurrentStaffToken();
     if (!idToken) throw new Error('Sign in to WSC to check Back Orders.');
@@ -4906,9 +4906,12 @@ async function checkDeliveryBackOrders(invoice, products) {
       throw new Error(result.error || 'Could not check Back Orders.');
     }
     if (check !== deliveryBackOrdersCheck) return;
-    status.textContent = result.matchedOrders === 0 ? 'No back orders match this delivery.'
-      : result.matchedOrders === 1 ? 'One back order has an item on this delivery.'
-      : result.matchedOrders + ' back orders have items on this delivery.';
+    const count = result.matchedOrders;
+    if (result.invoiceWatchRegistered !== true) {
+      throw new Error('The QuickBooks invoice check is unavailable. Retry to register this delivery.');
+    }
+    status.textContent = count === 0 ? 'No linked customer back orders to watch for this delivery.'
+      : 'Registered for QuickBooks invoice checks: ' + count + ' matching back order' + (count === 1 ? '.' : 's.');
     retry.onclick = null;
   } catch (error) {
     if (check !== deliveryBackOrdersCheck) return;
@@ -11681,7 +11684,11 @@ window.wscOpenPostageQuotes=async()=>{
           ordersLoad = undefined;
           return pending?.promise;
         }
-        return (await wscAdminRequest('wscBackOrders', {path, method, payload}, 23_000)).result;
+        try {
+          return (await wscAdminRequest('wscBackOrders', {path, method, payload}, 23_000)).result;
+        } finally {
+          if (method === 'POST' && path === '/api/invoice-reviews') ordersLoad = undefined;
+        }
       });
     },
     emailSender() { return withStaff(() => window.wscStaffMailSender()); },
