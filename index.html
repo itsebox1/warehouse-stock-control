@@ -476,7 +476,7 @@ input[type="reset"]:disabled,
 /* Anchor Home tools inside the page frame, including when favourites make Home scroll. */
 #wscHomeToolbar {display:contents;}
 @media screen {
-  #welcomeScreen:has(> #wscHomeNavigation:not([hidden])) {
+  #welcomeScreen:has(> .wsc-toolbar-layer:not([hidden])) {
     padding-bottom:max(12px, env(safe-area-inset-bottom, 0px)) !important;
   }
   #wscHomeToolbar:has(> #wscHomeInfoTools:not([hidden])) {
@@ -491,6 +491,24 @@ input[type="reset"]:disabled,
   #wscHomeInfoTools {grid-column:2; justify-self:center;}
   #wscAdminCog {grid-column:3; justify-self:end;}
 }
+@media screen {
+  .wsc-toolbar-layer:not([hidden]) {display:contents;}
+  [data-wsc-page]:not(#welcomeScreen):has(> .wsc-toolbar-layer:not([hidden])) {
+    min-height:calc(100dvh - 48px);
+    padding-bottom:calc(76px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  [data-wsc-page]:not(#welcomeScreen, #wscDatesAmendScreen):has(> .wsc-toolbar-layer:not([hidden])) {position:relative;}
+  #wscDatesAmendScreen {position:relative;}
+  [data-wsc-page]:not(#welcomeScreen) > .wsc-toolbar-layer:not([hidden]) {
+    display:flex; flex-direction:column; justify-content:flex-end;
+    position:absolute; inset:0 var(--page-gutter, 16px) max(12px, env(safe-area-inset-bottom, 0px));
+    pointer-events:none;
+  }
+  #welcomeScreen.wsc-framed-page > .wsc-toolbar-layer > #wscHomeToolbar {padding-inline:16px;}
+  #welcomeScreen.wsc-framed-page #wscBackOrdersFrame {height:calc(100dvh - 120px) !important;}
+}
+.wsc-toolbar-layer[hidden] {display:none !important;}
+@media print {.wsc-toolbar-layer {display:none !important;}}
 #wscCurrencyDialog {width:min(92vw,680px);max-height:85dvh;overflow:auto;border:0;border-radius:14px;padding:22px;box-sizing:border-box;color:#203247;background:#fff;box-shadow:0 10px 35px #0005;}
 #wscCurrencyDialog::backdrop {background:#0f223980;}
 #wscCurrencyDialog .wsc-currency-heading {display:flex;align-items:center;justify-content:space-between;gap:12px;}
@@ -514,6 +532,7 @@ input[type="reset"]:disabled,
   <style>
   @media screen and (pointer: coarse), screen and (max-width: 767px) {
     #wscDatesAmendScreen {
+      min-height:0 !important;
       --dates-edge: clamp(8px, 2.5vw, 24px);
       --dates-top-gap: max(var(--dates-edge), env(safe-area-inset-top, 0px));
       --dates-bottom-gap: max(var(--dates-edge), env(safe-area-inset-bottom, 0px));
@@ -2084,7 +2103,7 @@ function validateTradeShowFields() {
   
 <script>
 // Keep version.txt in sync with this version so installed apps can pick up releases.
-const WSC_VERSION = "2.0.28";
+const WSC_VERSION = "2.0.29";
 let scanner = null;
 let lookupInProgress = false;
 const productCache = new Map();
@@ -12472,20 +12491,34 @@ window.wscOpenPostageQuotes=async()=>{
     const words = name.split(/\s+/).filter(Boolean);
     return (words.length > 1 ? words[0][0]+words[words.length-1][0] : name.slice(0,2)).toUpperCase();
   }
+  const toolbar = byId('wscHomeToolbar');
+  const layer = document.createElement('div');
+  layer.className = 'wsc-toolbar-layer';
+  layer.hidden = true;
+  toolbar.before(layer);
+  layer.append(toolbar);
+  const welcome = byId('welcomeScreen');
+  const adminPanel = byId('wscAdminPanel');
+  const pages = [...document.querySelectorAll('[data-wsc-page]')].filter(page =>
+    !['loginScreen', 'pinLockScreen'].includes(page.id));
+  const adminPage = adminPanel.querySelector('[data-wsc-page]');
+  for (const id of ['wscCurrencyDialog','wscUserDialog','wscMailboxDialog','wscSignatureDialog']) {
+    document.body.append(byId(id));
+  }
   function refresh() {
     const email = signedInEmail();
-    const welcome = byId('welcomeScreen');
-    const homeView = byId('wscHomeNavigation');
-    const login = byId('loginScreen');
-    const pin = byId('pinLockScreen');
-    const onHome = !!email && welcome?.style.display !== 'none' && !homeView?.hidden && login?.style.display === 'none' && pin?.style.display === 'none';
-    homeTools.hidden = !onHome;
-    if (profile.open && (!onHome || byId('wscUserEmail').textContent !== email || !window.wscHasUnlockedSession?.())) {
-      window.wscCloseMailbox();
-    }
+    const unlocked = email && window.wscHasUnlockedSession?.() &&
+      !byId('loginScreen').getClientRects().length && !byId('pinLockScreen').getClientRects().length;
+    const page = unlocked && (adminPage.getClientRects().length ? adminPage :
+      pages.find(el => !el.parentElement.closest('[data-wsc-page]') && el.getClientRects().length));
+    if (page && layer.parentElement !== page) page.append(layer);
+    layer.hidden = homeTools.hidden = !page;
+    if (profile.open && (!page || byId('wscUserEmail').textContent !== email)) window.wscCloseMailbox();
+    if (!page && currency.open) currency.close();
     window.wscPaintMailbox?.();
-    byId('wscCurrencyFab').hidden = !email || login?.style.display !== 'none' || pin?.style.display !== 'none';
-    if (onHome) userButton.textContent = initials(email);
+    byId('wscCurrencyFab').hidden = !page;
+    if (page) userButton.textContent = initials(email);
+    const onHome = page === welcome && !byId('wscHomeNavigation').hidden;
     const globe = byId('homePrivacyGlobe');
     if (globe && !onHome) globe.style.visibility = 'hidden';
     else if (globe) globe.style.visibility = '';
@@ -12505,9 +12538,9 @@ window.wscOpenPostageQuotes=async()=>{
     window.showWSCMessage?.('WSC build number','Frontend build: v'+WSC_VERSION.replace(/\.0$/, ''));
   });
   const observer=new MutationObserver(refresh);
-  ['welcomeScreen','wscHomeNavigation','loginScreen','pinLockScreen'].forEach(id=>{
-    const el=byId(id);if(el)observer.observe(el,{attributes:true,attributeFilter:['style','hidden']});
-  });
+  for (const el of [...pages, adminPanel, byId('wscHomeNavigation'), byId('loginScreen'), byId('pinLockScreen')]) {
+    observer.observe(el, {attributes:true, attributeFilter:['style','hidden','class']});
+  }
   document.addEventListener('click',()=>queueMicrotask(refresh),true);
   window.addEventListener('pageshow',refresh);
   refresh();
