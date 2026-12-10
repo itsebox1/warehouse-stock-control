@@ -63,6 +63,12 @@
 }
 .wsc-attention > .wsc-favourite-toggle[aria-pressed="true"] { -webkit-text-stroke:1px #443500; }
 .wsc-module-header > .wsc-favourite-toggle:focus-visible { outline:2px solid currentColor; outline-offset:-4px; }
+body.wsc-compact-phone-menu .wsc-full-menu-only { display:none !important; }
+#wscPhoneMenuToggle {
+  width:auto; min-height:44px; padding:6px 12px; margin:4px 0;
+  border:0; background:transparent; color:#22566a; text-decoration:underline; box-shadow:none;
+}
+#wscPhoneMenuToggle[hidden] { display:none !important; }
 #wscFavourites { margin-top:20px; }
 #reportResults { padding:20px; }
 #reportResults details { margin:15px 0; padding:15px; border:1px solid #ddd; border-radius:8px; }
@@ -727,7 +733,8 @@ input[type="reset"]:disabled,
     <button id="wscStockManagerButton" class="wsc-manager-entry" type="button" onclick="wscOpenManager('stock')">📦 Stock Manager</button>
     <p id="wscStockManagerSummary" role="status" aria-live="polite" hidden style="text-align:center;font-size:12px;margin:0 0 10px;"></p>
     <button id="wscPostButton" class="wsc-manager-entry" type="button" onclick="wscOpenManager('post')" hidden>📮 Post Manager</button>
-    <button id="wscOfficeManagerButton" class="wsc-manager-entry" type="button" onclick="wscOpenManager('office')" hidden><span class="wsc-office-icon" aria-hidden="true"></span>Office Manager</button>
+    <button id="wscOfficeManagerButton" class="wsc-manager-entry wsc-full-menu-only" type="button" onclick="wscOpenManager('office')" hidden><span class="wsc-office-icon" aria-hidden="true"></span>Office Manager</button>
+    <button id="wscPhoneMenuToggle" type="button" hidden>Show full menu</button>
     <section id="wscFavourites" aria-labelledby="wscFavouritesHeading" hidden>
       <h2 id="wscFavouritesHeading">Favourites</h2>
       <div id="wscFavouriteList"></div>
@@ -781,10 +788,10 @@ input[type="reset"]:disabled,
     <div class="wsc-module-header wsc-manager-action" hidden>
       <button id="wscPostageQuotesButton" class="wsc-module-main" data-wsc-favourite="postage" data-wsc-area="POSTAGE_QUOTES" type="button" onclick="wscOpenPostageQuotes()">📮 Postage Quotes</button>
     </div>
-    <div class="wsc-module-header wsc-manager-action" hidden>
+    <div class="wsc-module-header wsc-manager-action wsc-full-menu-only" hidden>
       <button id="wscShopifyInvoiceButton" class="wsc-module-main" data-wsc-favourite="shopify" data-wsc-area="SHOPIFY_INVOICES" type="button" onclick="wscOpenShopifyInvoices()">🧾 Shopify Invoices</button>
     </div>
-    <div class="wsc-module-header wsc-manager-action" hidden>
+    <div class="wsc-module-header wsc-manager-action wsc-full-menu-only" hidden>
       <button id="wscBatchOrderButton" class="wsc-module-main" data-wsc-favourite="batch" data-wsc-area="BATCH_ORDERS" type="button" onclick="wscOpenBatchOrders()">📋 Batch Orders</button>
     </div>
   </section>
@@ -2057,7 +2064,7 @@ function validateTradeShowFields() {
   
 <script>
 // Keep version.txt in sync with this version so installed apps can pick up releases.
-const WSC_VERSION = "2.0.24";
+const WSC_VERSION = "2.0.25";
 let scanner = null;
 let lookupInProgress = false;
 const productCache = new Map();
@@ -5939,7 +5946,21 @@ function wscReadFavourites(storageKey) {
   }
 }
 
+// The compact menu affects navigation only. Features use the same staff permissions on every device.
+const wscIsPhone = /\((?:iPhone|iPod)\b/i.test(navigator.userAgent) ||
+  /^(iPhone|iPod)$/i.test(navigator.platform) ||
+  (/Android/i.test(navigator.userAgent) && (navigator.userAgentData?.mobile ?? /\bMobile\b/i.test(navigator.userAgent)));
+const wscPhoneMenuToggle = document.getElementById('wscPhoneMenuToggle');
+document.body.classList.toggle('wsc-compact-phone-menu', wscIsPhone);
+wscPhoneMenuToggle.addEventListener('click', () => {
+  const compact = document.body.classList.toggle('wsc-compact-phone-menu');
+  wscPhoneMenuToggle.textContent = compact ? 'Show full menu' : 'Show phone menu';
+  wscPaintFavourites();
+});
+
 function wscFavouriteAvailable(source) {
+  if (document.body.classList.contains('wsc-compact-phone-menu') &&
+      source.closest('.wsc-full-menu-only, #wscOfficeManagerScreen')) return false;
   if (source.dataset.wscFavourite === 'qb') return !document.getElementById('wscQbModule').hidden;
   const area = source.dataset.wscArea;
   return !area || wscFunctionAllowed(wscPermissions?.functions, area);
@@ -8573,7 +8594,10 @@ function wscPaintPermissions(permissions) {
   const canUseBackOrders = wscFunctionAllowed(areas, 'BACK_ORDERS');
   const canUsePost = canUseBatchOrders || areas.POSTAGE_QUOTES === true || areas.SHOPIFY_INVOICES === true;
   const canUseOffice = canUseBackOrders || wscFunctionAllowed(areas, 'EXCEPTIONS') || wscFunctionAllowed(areas, 'DUE_DATE');
-  document.getElementById('wscPostButton').hidden = !canUsePost;
+  const postButton = document.getElementById('wscPostButton');
+  postButton.hidden = !canUsePost;
+  postButton.classList.toggle('wsc-full-menu-only', areas.POSTAGE_QUOTES !== true);
+  wscPhoneMenuToggle.hidden = !wscIsPhone || !(canUseOffice || canUseBatchOrders || areas.SHOPIFY_INVOICES === true);
   document.getElementById('wscOfficeManagerButton').hidden = !canUseOffice;
   const invoice=document.getElementById('wscShopifyInvoiceScreen');
   if(invoice && !invoice.hidden && areas.SHOPIFY_INVOICES!==true && typeof window.wscCloseShopifyInvoices==='function') window.wscCloseShopifyInvoices();
