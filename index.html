@@ -2087,7 +2087,7 @@ function validateTradeShowFields() {
   
 <script>
 // Keep version.txt in sync with this version so installed apps can pick up releases.
-const WSC_VERSION = "2.0.15";
+const WSC_VERSION = "2.0.16";
 let scanner = null;
 let lookupInProgress = false;
 const productCache = new Map();
@@ -11531,7 +11531,7 @@ window.wscOpenPostageQuotes=async()=>{
   window.wscBackOrdersBridge = Object.freeze({
     openPurchaseOrders(skus) {
       return withStaff(async () => {
-        const response = await wscAdminRequest('getWSCPermissions', {backOrderCustomerRequest:{operation:'openPurchaseOrders', skus}}, 90_000);
+        const response = await wscAdminRequest('getWSCPermissions', {backOrderCustomerRequest:{operation:'openPurchaseOrders', skus, includeAllOpenItems:true}}, 90_000);
         const data = response.backOrderOpenPurchaseOrders;
         if (!data?.success || !Array.isArray(data.lines)) throw Error('Could not read open purchase orders from QuickBooks.');
         return data;

@@ -1822,6 +1822,7 @@ const reportConfig = {"fields":{"number":{"label":"WSC ref"},"customer":{"label"
     const empty = ui('report-empty');
     empty.hidden = rows.length > 0;
     empty.textContent = query ? 'No results match your search.'
+      : activeReport === coverageReport ? 'No customer back orders or outstanding supplier PO lines.'
       : activeReport.kind ? 'No products are currently backordered.' : 'No back orders to report.';
   }
 
@@ -1863,7 +1864,7 @@ const reportConfig = {"fields":{"number":{"label":"WSC ref"},"customer":{"label"
   }
 
   const coverageReport = {
-    name:'Back Orders vs Open Purchase Orders', kind:'coverage',
+    name:'Back Orders - Open PO', kind:'coverage',
     columns:['transactionDate','item','poNumber','ordered','received','backordered','detail'],
     fields:{transactionDate:{label:'Transaction date',format:'poDate'}, detail:{label:'Detail'}, item:{label:'SKU'}, backordered:{label:'Customer Backorder',format:'quantity'},
       poNumber:{label:'Supplier PO'}, ordered:{label:'Quantity Ordered',format:'quantity'},
@@ -1919,15 +1920,19 @@ const reportConfig = {"fields":{"number":{"label":"WSC ref"},"customer":{"label"
                 panel.append(element('p', 'Outstanding on PO: ' + amounts.format(row.outstanding)
                   + ' · Covered by POs (all POs for this SKU): ' + amounts.format(row.covered)
                   + ' · Still to order: ' + amounts.format(row.shortage)));
-                panel.append(element('strong', 'Customers waiting for ' + row.item));
-                const list = element('ul');
-                for (const [order, qty] of row.waiting) {
-                  const entry = element('li');
-                  entry.append(control(companyName(order) + ' · ' + orderId(order.number) + ' · ' + amounts.format(qty) + ' waiting',
-                    'wscp-secondary', () => openOrder(order)));
-                  list.append(entry);
+                if (!row.backordered) {
+                  panel.append(element('strong', 'Not on any Back Order'));
+                } else {
+                  panel.append(element('strong', 'Customers waiting for ' + row.item));
+                  const list = element('ul');
+                  for (const [order, qty] of row.waiting) {
+                    const entry = element('li');
+                    entry.append(control(companyName(order) + ' · ' + orderId(order.number) + ' · ' + amounts.format(qty) + ' waiting',
+                      'wscp-secondary', () => openOrder(order)));
+                    list.append(entry);
+                  }
+                  panel.append(list);
                 }
-                panel.append(list);
                 detail.append(panel);
               }
             });
@@ -1977,9 +1982,9 @@ const reportConfig = {"fields":{"number":{"label":"WSC ref"},"customer":{"label"
         ordersForSku.set(order, (ordersForSku.get(order) || 0) + qty);
         demand.set(sku, (demand.get(sku) || 0) + qty);
       }
-      if (!demand.size) {status.textContent = 'No products are currently backordered.'; return;}
       const data = await bridge.openPurchaseOrders([...demand.keys()]);
       if (!current()) return;
+      if (data.includesAllOpenItems !== true) throw Error('The full open PO lookup is unavailable. Reload WSC and try again.');
       const supply = new Map();
       for (const line of data.lines) {
         if (![line.outstanding,line.ordered,line.received].every(n => Number.isFinite(n) && n >= 0)) throw Error('Invalid supplier quantities.');
@@ -1988,7 +1993,8 @@ const reportConfig = {"fields":{"number":{"label":"WSC ref"},"customer":{"label"
         supply.get(sku).push(line);
       }
       activeReportRows = [];
-      for (const [item, backordered] of demand) {
+      for (const item of new Set([...demand.keys(), ...supply.keys()])) {
+        const backordered = demand.get(item) || 0;
         const lines = supply.get(item) || [];
         const incoming = lines.reduce((sum, line) => sum + line.outstanding, 0);
         const covered = Math.min(incoming, backordered);
