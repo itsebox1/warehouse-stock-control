@@ -1890,30 +1890,36 @@ const reportConfig = {"fields":{"number":{"label":"WSC ref"},"customer":{"label"
   const collapsedGroups = new Set();
 
   function renderCoverageRows(body, rows) {
-    const groups = new Map();
+    // Reserve the first group even when no visible back orders need a supplier PO.
+    const groups = new Map([[null, []]]);
     const grouped = ui('po-group').value;
     for (const row of rows) {
-      const key = grouped ? (row[grouped] || (row.hasPO ? 'Date unavailable' : 'No open PO')) : '';
+      if (!row.hasPO) {
+        groups.get(null).push(row);
+        continue;
+      }
+      const key = grouped ? row[grouped] || 'Date unavailable' : '';
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(row);
     }
     for (const [key, lines] of groups) {
-      if (grouped) {
+      if (key === null || grouped) {
         const heading = element('tr');
         const cell = element('th');
         cell.colSpan = coverageReport.columns.length;
         cell.className = 'wscp-group-bar';
-        const label = lines[0][grouped] ? displayReportValue(lines[0], grouped) : key;
-        const collapsed = collapsedGroups.has(key);
+        const label = key === null ? 'No Open PO' : (lines[0][grouped] ? displayReportValue(lines[0], grouped) : key);
+        const groupId = key === null ? 'unmatched' : 'group:' + key;
+        const collapsed = collapsedGroups.has(groupId);
         const toggle = control((collapsed ? '▸ ' : '▾ ') + label + ' (' + lines.length + ')', 'wscp-group-toggle', () => {
-          if (collapsed) collapsedGroups.delete(key);
-          else collapsedGroups.add(key);
+          if (collapsed) collapsedGroups.delete(groupId);
+          else collapsedGroups.add(groupId);
           renderReport();
           ui('report-rows').querySelectorAll('[data-group]').forEach(button => {
-            if (button.dataset.group === key) button.focus();
+            if (button.dataset.group === groupId) button.focus();
           });
         });
-        toggle.dataset.group = key;
+        toggle.dataset.group = groupId;
         toggle.setAttribute('aria-expanded', String(!collapsed));
         cell.append(toggle);
         heading.append(cell);
