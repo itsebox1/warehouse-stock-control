@@ -500,7 +500,7 @@ input[type="reset"]:disabled,
 /* Keep the informational globe on Home only. Loading overlays remain unchanged. */
 .about-globe:not(#homePrivacyGlobe),#tradeShowReportGlobe {visibility:hidden!important;}
 </style>
-  <link rel="stylesheet" href="./wsc-page-layout.css?v=1">
+  <link rel="stylesheet" href="./wsc-page-layout.css?v=2.0.12">
   <style>
   @media screen and (pointer: coarse), screen and (max-width: 767px) {
     #wscDatesAmendScreen {
@@ -530,7 +530,7 @@ input[type="reset"]:disabled,
     body:has(#wscDatesLot:focus, #wscDatesExpiry:focus) { overflow: hidden; }
   }
   </style>
-  <link rel="stylesheet" href="./wsc-theme.css?v=2.0.11" media="screen">
+  <link rel="stylesheet" href="./wsc-theme.css?v=2.0.12" media="screen">
 </head>
 
 <body>
@@ -2087,7 +2087,7 @@ function validateTradeShowFields() {
   
 <script>
 // Keep version.txt in sync with this version so installed apps can pick up releases.
-const WSC_VERSION = "2.0.11";
+const WSC_VERSION = "2.0.12";
 let scanner = null;
 let lookupInProgress = false;
 const productCache = new Map();

@@ -2,7 +2,7 @@
 @media screen {
   body:has([data-wsc-page]) {
     margin: 0;
-    padding: clamp(8px, 2.5vw, 24px);
+    padding: 8px;
     background: #f3f6fa;
   }
 
@@ -10,7 +10,7 @@
     --page-gutter: clamp(10px, 2.2vw, 20px);
     box-sizing: border-box;
     width: 100%;
-    max-width: 1068px !important;
+    max-width: none !important;
     margin-inline: auto !important;
     padding: 0 var(--page-gutter) 22px !important;
     background: #f3f6fa;
@@ -40,11 +40,11 @@
   .wsc-page-bar strong { font: bold 16px/1.4 Arial, sans-serif; letter-spacing: .01em; }
   .wsc-page-bar span { font: 12px/1.4 Arial, sans-serif; color: #dbeafa; overflow-wrap: anywhere; }
   .wsc-inline-report > .wsc-page-bar, .wsc-framed-page > .wsc-page-bar { display: none; }
-  #welcomeScreen.wsc-framed-page { max-width: 1068px; width: 100%; margin-inline: auto; }
+  #welcomeScreen.wsc-framed-page { max-width: none; width: 100%; margin-inline: auto; }
   #wscBackOrdersFrame { height: calc(100dvh - 42px) !important; }
   #welcomeScreen:not(.wsc-framed-page) { padding-bottom: 74px !important; }
   #welcomeScreen > .wsc-page-bar { padding-right: 72px; }
-  #homePrivacyGlobe { position: absolute; top: clamp(8px, 2.5vw, 24px); right: max(calc((100vw - 1068px) / 2 + 14px), calc(clamp(8px, 2.5vw, 24px) + 14px)); width: 48px; height: 48px; }
+  #homePrivacyGlobe { position: absolute; top: clamp(8px, 2.5vw, 24px); right: 22px; width: 48px; height: 48px; }
 
   [data-wsc-page] button[data-wsc-back] {
     display: inline-block;
@@ -84,3 +84,13 @@
   #pinLockScreen > h2 {text-align: center !important;}
 }
 @media print { .wsc-page-bar { display: none !important; } }
+
+@media screen and (min-width: 768px) {
+  #welcomeScreen > [data-wsc-home-view], #wscReportPanel {
+    width: 100%;
+    max-width: none !important;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+  #homePrivacyGlobe { right: 22px; }
+}
