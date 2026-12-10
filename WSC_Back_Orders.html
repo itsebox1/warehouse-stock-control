@@ -109,10 +109,13 @@
       <section id="wscp-report" class="wscp-report" aria-labelledby="wscp-report-title" hidden>
         <div class="wscp-heading">
           <h1 id="wscp-report-title" tabindex="-1"></h1>
+          <div class="wscp-heading-actions" id="wscp-po-actions" hidden>
+            <span id="wscp-po-warning" role="status" hidden>There are changes to this report - Press Refresh from QuickBooks.</span>
+          <button type="button" class="wscp-secondary" id="wscp-po-refresh">Refresh from QuickBooks</button>
+          </div>
           <button type="button" id="wscp-report-print" class="wscp-secondary wscp-print cursor-interaction">Print as PDF</button>
         </div>
         <div id="wscp-po-tools" hidden><div class="wscp-report-filters">
-          <button type="button" class="wscp-secondary" id="wscp-po-refresh">Refresh from QuickBooks</button>
           <label class="wscp-field">Group by
             <select id="wscp-po-group">
               <option value="transactionDate">Transaction date</option>
@@ -361,6 +364,8 @@
     min-width: 0; border: 1px solid var(--wscp-line); border-radius: 7px;
   }
   #wsc-back-orders-preview .wscp-report-field-option button { min-width: 42px; padding: 4px 8px; font-size: 19px; }
+  #wscp-po-warning { background:#ffdf75; color:#322900; border-radius:6px; padding:8px 12px; }
+  @media print { #wscp-po-actions { display:none !important; } }
   #wscp-po-tools .wscp-report-filters { display:flex; flex-wrap:wrap; align-items:end; gap:12px; }
   #wscp-po-tools .wscp-report-filters label { max-width:18rem; }
   #wscp-report-table .wscp-group-bar { padding:6px 12px; height:auto; text-align:left; }
@@ -1844,6 +1849,7 @@ const reportConfig = {"fields":{"number":{"label":"WSC ref"},"customer":{"label"
 
   function openReport(report, rows = reportRows(report)) {
     ui("po-tools").hidden = report !== coverageReport;
+    ui("po-actions").hidden = report !== coverageReport;
     ui("report-table").parentElement.hidden = false;
     ui("report-print").disabled = report === coverageReport;
     activeReport = report;
@@ -2029,16 +2035,39 @@ const reportConfig = {"fields":{"number":{"label":"WSC ref"},"customer":{"label"
 
   ui('po-group').onchange = () => { collapsedGroups.clear(); renderReport(); };
   let coverageSequence = 0;
+  let displayedCoverage;
+  let pendingCoverage;
+
+  function coverageSignature(rows) {
+    return JSON.stringify(rows.map(row => {
+      const customers = Array.from(row.waiting || [], ([order, qty]) =>
+        JSON.stringify([order.number, companyName(order), qty])).sort();
+      return JSON.stringify([row.item, row.poId, row.poNumber, row.transactionDate, row.ordered,
+        row.received, row.outstanding, row.backordered, row.covered, row.shortage, customers]);
+    }).sort());
+  }
+
+  function showCoverageSnapshot(snapshot) {
+    displayedCoverage = snapshot;
+    activeReportRows = snapshot.rows;
+    pendingCoverage = null;
+    ui('po-warning').hidden = true;
+    ui('po-source').textContent = 'Report data · ' + new Date(snapshot.asOf).toLocaleString('en-GB');
+    ui('report-table').parentElement.hidden = false;
+    ui('report-print').disabled = false;
+  }
   async function loadCoverage(refresh = false) {
     const sequence = ++coverageSequence;
     const current = () => view === 'report' && activeReport === coverageReport && sequence === coverageSequence;
     const status = ui('po-source');
     const results = ui('report-table').parentElement;
-    results.hidden = true;
-    ui('report-print').disabled = true;
-    status.textContent = 'Checking customer backorders and supplier purchase orders…';
+    if (!displayedCoverage) {
+      results.hidden = true;
+      ui('report-print').disabled = true;
+      status.textContent = 'Checking customer backorders and supplier purchase orders…';
+    }
     try {
-      const [{orders: saved}, data] = await Promise.all([requestOrders(), bridge.openPurchaseOrders(refresh)]);
+      const [{orders: saved}, data] = await Promise.all([requestOrders(), bridge.openPurchaseOrders(refresh || Boolean(displayedCoverage))]);
       if (!current()) return;
       const waiting = new Map();
       const demand = new Map();
@@ -2061,7 +2090,7 @@ const reportConfig = {"fields":{"number":{"label":"WSC ref"},"customer":{"label"
         if (!supply.has(sku)) supply.set(sku, []);
         supply.get(sku).push(line);
       }
-      activeReportRows = [];
+      const rows = [];
       for (const item of new Set([...demand.keys(), ...supply.keys()])) {
         const backordered = demand.get(item) || 0;
         const lines = supply.get(item) || [];
@@ -2069,21 +2098,35 @@ const reportConfig = {"fields":{"number":{"label":"WSC ref"},"customer":{"label"
         const covered = Math.min(incoming, backordered);
         const summary = {item, waiting:waiting.get(item), backordered, covered, shortage: backordered - covered};
         if (!lines.length) {
-          activeReportRows.push({...summary, poNumber:'No open PO', ordered:0, received:0, outstanding:0});
+          rows.push({...summary, poNumber:'No open PO', ordered:0, received:0, outstanding:0});
         }
         for (const {transactionDate, poId, poNumber, ordered, received, outstanding} of lines) {
-          activeReportRows.push({...summary, hasPO:true, transactionDate, poId, poNumber, ordered, received, outstanding});
+          rows.push({...summary, hasPO:true, transactionDate, poId, poNumber, ordered, received, outstanding});
         }
       }
-      status.textContent = 'QuickBooks checked · '+new Date(data.asOf || Date.now()).toLocaleString('en-GB');
-      renderReport();
-      results.hidden = false;
-      ui('report-print').disabled = false;
+      const snapshot = {rows, signature:coverageSignature(rows), asOf:data.asOf || Date.now()};
+      if (!displayedCoverage || refresh) {
+        showCoverageSnapshot(snapshot);
+        bridge.rememberCoverage(snapshot);
+        renderReport();
+      } else {
+        pendingCoverage = snapshot.signature === displayedCoverage.signature ? null : snapshot;
+        ui('po-warning').hidden = !pendingCoverage;
+      }
     } catch(error) {
-      if (current()) status.textContent = error.message || 'Lookup failed. Try refreshing from QuickBooks.';
+      if (current()) status.textContent = (displayedCoverage ? 'Showing the previous report. ' : '') +
+        (error.message || 'Lookup failed. Try refreshing from QuickBooks.');
     }
   }
-  ui('po-refresh').onclick = () => loadCoverage(true);
+  ui('po-refresh').onclick = () => {
+    if (pendingCoverage) {
+      ++coverageSequence;
+      showCoverageSnapshot(pendingCoverage);
+      bridge.rememberCoverage(displayedCoverage);
+      renderReport();
+      void loadCoverage();
+    } else void loadCoverage(true);
+  };
 
   function visibleReports() {
     const templates = builtInReports.map(report => ({...report, ...templatePreferences.get(report.kind)}));
@@ -2093,7 +2136,15 @@ const reportConfig = {"fields":{"number":{"label":"WSC ref"},"customer":{"label"
   function reportKey(report) { return report.kind ?? String(report.number); }
 
   async function runReport(report) {
-    if (report === coverageReport) { openReport(report, []); await loadCoverage(); return; }
+    if (report === coverageReport) {
+      displayedCoverage = bridge?.lastCoverage() || null;
+      pendingCoverage = null;
+      ui('po-warning').hidden = true;
+      openReport(report, displayedCoverage?.rows || []);
+      if (displayedCoverage) showCoverageSnapshot(displayedCoverage);
+      await loadCoverage();
+      return;
+    }
     if (!isLive) { openReport(report); return; }
     if (openingReport) return;
     openingReport = true;

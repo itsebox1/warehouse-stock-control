@@ -2086,7 +2086,7 @@ function validateTradeShowFields() {
   
 <script>
 // Keep version.txt in sync with this version so installed apps can pick up releases.
-const WSC_VERSION = "2.0.21";
+const WSC_VERSION = "2.0.22";
 let scanner = null;
 let lookupInProgress = false;
 const productCache = new Map();
@@ -5869,7 +5869,7 @@ function wscShowHomeView(view = 'home', focusId) {
   if (view !== 'postage') window.wscStopPostagePermissionChecks?.();
   if (view !== 'batch') window.wscHideBatchOrders?.();
   if (view !== 'back-orders' && !document.getElementById('wscBackOrdersScreen').hidden) {
-    window.wscClearBackOrders?.();
+    window.wscClearBackOrders?.(true);
   }
   document.querySelectorAll('[data-wsc-home-view]').forEach(screen => {
     screen.hidden = screen.dataset.wscHomeView !== view;
@@ -11553,7 +11553,14 @@ window.wscOpenPostageQuotes=async()=>{
     });
   }
 
+  let lastCoverage;
   window.wscBackOrdersBridge = Object.freeze({
+    lastCoverage() {
+      return isActive() && lastCoverage?.email === staffEmail() ? structuredClone(lastCoverage.report) : null;
+    },
+    rememberCoverage(report) {
+      if (isActive()) lastCoverage = {email:staffEmail(), report:structuredClone(report)};
+    },
     supplierPurchaseOrderCopy(copyId) {
       return readPO('copy-' + copyId, async () => {
         const response = await wscAdminRequest('getWSCPermissions', {
@@ -11628,7 +11635,8 @@ window.wscOpenPostageQuotes=async()=>{
     })
   });
 
-  window.wscClearBackOrders = () => {
+  window.wscClearBackOrders = (keepReport = false) => {
+    if (!keepReport) lastCoverage = undefined;
     generation++;
     poReads.clear();
     clearInterval(permissionTimer);
