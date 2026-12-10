@@ -468,10 +468,29 @@ input[type="reset"]:disabled,
 /* WSC floating tools, independent of module navigation. */
 .wsc-tool-fab[hidden] {display:none!important;}
 .wsc-tool-fab {position:fixed;bottom:16px;width:52px;height:52px;border-radius:50%;padding:0;margin:0;background:#164b84;color:#fff;box-shadow:0 2px 12px #0004;z-index:1200;font-size:22px;display:grid;place-items:center;cursor:pointer;}
+#wscAdminCog {position:fixed;right:16px;bottom:16px;}
 #wscCurrencyFab {left:16px;}
 #wscHomeInfoTools {position:fixed;left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:12px;z-index:1200;}
 #wscHomeInfoTools[hidden] {display:none!important;}
 #wscHomeInfoTools .wsc-tool-fab {position:static;width:44px;height:44px;font-size:15px;font-weight:700;}
+/* Anchor Home tools inside the page frame, including when favourites make Home scroll. */
+#wscHomeToolbar {display:contents;}
+@media screen {
+  #welcomeScreen:has(> #wscHomeNavigation:not([hidden])) {
+    padding-bottom:max(12px, env(safe-area-inset-bottom, 0px)) !important;
+  }
+  #wscHomeToolbar:has(> #wscHomeInfoTools:not([hidden])) {
+    position:sticky; bottom:max(12px, env(safe-area-inset-bottom, 0px)); z-index:1200;
+    display:grid; grid-template-columns:1fr auto 1fr; align-items:center;
+    margin-top:auto; padding-top:12px; pointer-events:none;
+  }
+  #wscHomeToolbar:has(> #wscHomeInfoTools:not([hidden])) > * {
+    position:static; grid-row:1; margin:0; transform:none; pointer-events:auto;
+  }
+  #wscCurrencyFab {grid-column:1; justify-self:start;}
+  #wscHomeInfoTools {grid-column:2; justify-self:center;}
+  #wscAdminCog {grid-column:3; justify-self:end;}
+}
 #wscCurrencyDialog {width:min(92vw,680px);max-height:85dvh;overflow:auto;border:0;border-radius:14px;padding:22px;box-sizing:border-box;color:#203247;background:#fff;box-shadow:0 10px 35px #0005;}
 #wscCurrencyDialog::backdrop {background:#0f223980;}
 #wscCurrencyDialog .wsc-currency-heading {display:flex;align-items:center;justify-content:space-between;gap:12px;}
@@ -875,7 +894,7 @@ input[type="reset"]:disabled,
   </section>
   <section id="wscStockToolsScreen" data-wsc-home-view="stock-manager" aria-labelledby="wscStockToolsHeading" hidden>
     <select data-wsc-back="stock" aria-label="Go back to a previous page"></select>
-    <h2 id="wscStockToolsHeading" tabindex="-1" style="text-align:center;">📦 Stock Manager</h2>
+    <h2 id="wscStockToolsHeading" tabindex="-1" style="text-align:center;">📦 Stock Control</h2>
     <div class="wsc-module-header wsc-manager-action" hidden>
       <button id="wscDatesHomeButton" class="wsc-module-main" data-wsc-favourite="dates" data-wsc-area="DATES" type="button" onclick="wscOpenDates()">📅 Check Dates</button>
     </div>
@@ -888,8 +907,8 @@ input[type="reset"]:disabled,
   </section>
   <section id="wscStockManagerScreen" data-wsc-home-view="stock" aria-labelledby="wscStockManagerHeading" hidden>
     <select data-wsc-back="home" aria-label="Go back to a previous page"></select>
-    <h2 id="wscStockManagerHeading" tabindex="-1" style="text-align:center;">📦 Stock Management</h2>
-    <button id="wscStockToolsButton" class="wsc-manager-entry" type="button" onclick="wscOpenManager('stock-manager')">📦 Stock Manager</button>
+    <h2 id="wscStockManagerHeading" tabindex="-1" style="text-align:center;">📦 Stock Manager</h2>
+    <button id="wscStockToolsButton" class="wsc-manager-entry" type="button" onclick="wscOpenManager('stock-manager')">📦 Stock Control</button>
 
   <div class="wsc-module" data-module="ST"><div class="wsc-module-header">
     <button class="wsc-module-main" data-wsc-favourite="st" data-wsc-area="ST" type="button" onclick="wscModuleMainClick('ST')">📦 ST – Stock Take</button>
@@ -1031,13 +1050,6 @@ input[type="reset"]:disabled,
       <small>After sending, the order details are cleared from this screen.</small>
     </div>
   </section>
-  <button id="wscAdminCog" type="button" onclick="wscOpenAdmin()" aria-label="Administrator settings" title="Administrator settings" style="display:none; position:fixed; right:16px; bottom:16px; z-index:1200; width:52px; height:52px; border-radius:50%; padding:0; font-size:25px; background:#164b84; color:white; box-shadow:0 2px 12px #0004;">⚙️</button>
-  <!-- WSC floating tools; admin cog remains permission controlled. -->
-  <button id="wscCurrencyFab" class="wsc-tool-fab" type="button" aria-label="Currency converter" title="Currency converter"></button>
-  <div id="wscHomeInfoTools" aria-label="Home information" hidden>
-    <button id="wscUserFab" class="wsc-tool-fab" type="button" aria-haspopup="dialog" aria-controls="wscUserDialog" aria-label="Signed-in user" title="Signed-in user">?</button>
-    <button id="wscBuildFab" class="wsc-tool-fab" type="button" aria-label="Build number" title="Build number">#</button>
-  </div>
   <dialog id="wscCurrencyDialog" aria-labelledby="wscCurrencyTitle">
     <div class="wsc-currency-heading"><h2 id="wscCurrencyTitle">💱 Currency converter</h2><button id="wscCurrencyClose" type="button">✕ Close</button></div>
     <div id="wscCurrencyContents">
@@ -1079,6 +1091,14 @@ input[type="reset"]:disabled,
 
 
    <p id="welcomeUser" hidden>Checking sign-in...</p>
+  <div id="wscHomeToolbar">
+    <button id="wscCurrencyFab" class="wsc-tool-fab" type="button" aria-label="Currency converter" title="Currency converter"></button>
+    <div id="wscHomeInfoTools" aria-label="Home information" hidden>
+      <button id="wscUserFab" class="wsc-tool-fab" type="button" aria-haspopup="dialog" aria-controls="wscUserDialog" aria-label="Signed-in user" title="Signed-in user">?</button>
+      <button id="wscBuildFab" class="wsc-tool-fab" type="button" aria-label="Build number" title="Build number">#</button>
+    </div>
+    <button id="wscAdminCog" type="button" onclick="wscOpenAdmin()" aria-label="Administrator settings" title="Administrator settings" style="display:none; z-index:1200; width:52px; height:52px; border-radius:50%; padding:0; font-size:25px; background:#164b84; color:white; box-shadow:0 2px 12px #0004;">⚙️</button>
+  </div>
    
 </div>
 
@@ -2064,7 +2084,7 @@ function validateTradeShowFields() {
   
 <script>
 // Keep version.txt in sync with this version so installed apps can pick up releases.
-const WSC_VERSION = "2.0.27";
+const WSC_VERSION = "2.0.28";
 let scanner = null;
 let lookupInProgress = false;
 const productCache = new Map();
@@ -5835,7 +5855,7 @@ const wscManagerMenus = {
 };
 
 const wscHomePageNames = {
-  home:'Home', stock:'Stock Management', 'stock-manager':'Stock Manager', office:'Office Manager', post:'Post Manager',
+  home:'Home', stock:'Stock Manager', 'stock-manager':'Stock Control', office:'Office Manager', post:'Post Manager',
   postage:'Postage Quotes', shopify:'Shopify Invoices', batch:'Batch Orders', 'back-orders':'Back Orders', exceptions:'Shipping Exceptions', 'due-date':'Due Date'
 };
 function wscShowHomeView(view = 'home', focusId) {
@@ -5866,8 +5886,8 @@ function wscShowHomeView(view = 'home', focusId) {
 // Each menu starts at the enclosing page and follows its parents to Home.
 const wscBackRoutes = {
   home: ['Home'],
-  stock: ['Stock Management', 'home'],
-  tools: ['Stock Manager', 'stock'],
+  stock: ['Stock Manager', 'home'],
+  tools: ['Stock Control', 'stock'],
   office: ['Office Manager', 'home'],
   post: ['Post Manager', 'home'],
   dates: ['Check Dates', 'tools'],
