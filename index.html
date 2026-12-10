@@ -739,7 +739,7 @@ input[type="reset"]:disabled,
 
   </div>
   <nav id="wscHomeNavigation" data-wsc-home-view="home" aria-label="Home navigation">
-    <button id="wscStockManagerButton" class="wsc-manager-entry" type="button" onclick="wscOpenManager('stock')">📦 Stock Management</button>
+    <button id="wscStockManagerButton" class="wsc-manager-entry" type="button" onclick="wscOpenManager('stock')">📦 Stock Manager</button>
     <p id="wscStockManagerSummary" role="status" aria-live="polite" hidden style="text-align:center;font-size:12px;margin:0 0 10px;"></p>
     <button id="wscPostButton" class="wsc-manager-entry" type="button" onclick="wscOpenManager('post')" hidden>📮 Post Manager</button>
     <button id="wscOfficeManagerButton" class="wsc-manager-entry" type="button" onclick="wscOpenManager('office')" hidden><span class="wsc-office-icon" aria-hidden="true"></span>Office Manager</button>
@@ -2086,7 +2086,7 @@ function validateTradeShowFields() {
   
 <script>
 // Keep version.txt in sync with this version so installed apps can pick up releases.
-const WSC_VERSION = "2.0.22";
+const WSC_VERSION = "2.0.23";
 let scanner = null;
 let lookupInProgress = false;
 const productCache = new Map();
@@ -11584,6 +11584,7 @@ window.wscOpenPostageQuotes=async()=>{
     },
     isActive,
     noteActivity() { return isActive() && window.wscBatchIdleActivity?.() === true; },
+    home() { if (isActive()) wscCloseManager('office'); },
     close() { if (isActive()) wscShowHomeView('office', 'wscBackOrdersButton'); },
     request(path, method, payload) {
       return withStaff(async () => {

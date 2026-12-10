@@ -23,6 +23,13 @@
       <nav class="wscp-nav" aria-label="Office Manager navigation">
         <button type="button" id="wscp-office-link" class="wscp-link cursor-interaction">← Office Manager</button>
         <button type="button" id="wscp-list-link" class="wscp-link cursor-interaction" hidden>← Back Orders</button>
+        <select id="wscp-back-pages" aria-label="Go back to a previous page" hidden>
+          <option value="" selected disabled hidden>← Reports</option>
+          <option value="reports">Reports</option>
+          <option value="list">Back Orders</option>
+          <option value="office">Office Manager</option>
+          <option value="home">Home</option>
+        </select>
         <button type="button" id="wscp-reports-link" class="wscp-link cursor-interaction" hidden>← Reports</button>
       </nav>
 
@@ -310,6 +317,10 @@
   #wsc-back-orders-preview .wscp-danger { background: var(--wscp-warn-bg); color: var(--wscp-warn); border: 1px solid var(--wscp-warn); }
   #wsc-back-orders-preview button:disabled { opacity: .6; }
   #wsc-back-orders-preview .wscp-link { background: transparent; color: var(--wscp-blue); border: 0; padding-inline: 0; min-height: 36px; }
+  #wsc-back-orders-preview #wscp-back-pages {
+    width:auto; max-width:100%; min-height:36px; padding:4px 8px; color:#294b70;
+    background-color:transparent; border:0; font:inherit; font-weight:bold; cursor:pointer;
+  }
   #wsc-back-orders-preview .wscp-nav { min-height: 5px; margin: -6px 0 6px; }
   #wsc-back-orders-preview :is(.wscp-heading, .wscp-heading-actions, .wscp-filters, .wscp-footer, .wscp-report-menu) {
     display: flex; flex-wrap: wrap; align-items: center; gap: 9px 14px;
@@ -1629,7 +1640,9 @@ const reportConfig = {"fields":{"number":{"label":"WSC ref"},"customer":{"label"
     }
     ui('office-link').hidden = next !== 'list';
     ui('list-link').hidden = next !== 'editor' && next !== 'reports';
-    ui('reports-link').hidden = next !== 'report' && next !== 'report-editor';
+    ui('reports-link').hidden = next !== 'report-editor' && (isLive || next !== 'report');
+    ui('back-pages').hidden = !isLive || next !== 'report';
+    ui('back-pages').value = '';
     document.title = next === 'report' ? activeReport.name : isLive ? 'WSC Back Orders' : 'WSC Back Orders Preview';
     if (focus) ui(focus).focus();
   }
@@ -2896,6 +2909,17 @@ const reportConfig = {"fields":{"number":{"label":"WSC ref"},"customer":{"label"
     else showView('list', 'reports-open');
   });
   ui('reports-open').addEventListener('click', showReports);
+  ui('back-pages').addEventListener('change', event => {
+    const target = event.target.value;
+    event.target.value = '';
+    if (view !== 'report' || !bridge?.isActive()) return;
+    switch (target) {
+      case 'reports': showReports(); break;
+      case 'list': showView('list', 'reports-open'); break;
+      case 'office': bridge.close(); break;
+      case 'home': bridge.home(); break;
+    }
+  });
   ui('reports-link').addEventListener('click', showReports);
   ui('report-create').addEventListener('click', () => startReport());
   ui('report-edit').addEventListener('click', () => openReportPicker('Edit'));
