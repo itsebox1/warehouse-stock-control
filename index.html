@@ -375,6 +375,19 @@ input[type="reset"]:disabled,
 #wscShopifyInvoiceScreen button{width:100%;margin:12px 0 4px}
 #wscShopifyInvoiceScreen button:disabled{opacity:.55}
 #wscShopifyInvoiceScreen .wsc-invoice-result{background:#eef4f9;color:#203247;border:1px solid #bac8d7;text-align:left}
+#wscInvoiceReview{min-width:0;margin:16px 0;padding:14px;border:1px solid #bac8d7;border-radius:8px}
+#wscInvoiceReview legend,#wscInvoiceReview summary{font-weight:bold}
+#wscInvoiceReview p{margin:6px 0 12px}
+#wscInvoiceReview details{border-top:1px solid #d5dce4;padding:10px 0}
+#wscInvoiceReview summary{cursor:pointer}
+#wscInvoiceReview .invoice-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));gap:0 12px;align-items:end}
+#wscInvoiceReview .invoice-line{padding:8px 0;border-bottom:1px solid #d5dce4}
+#wscInvoiceReview .invoice-line:last-child{border-bottom:0}
+#wscInvoiceReview textarea{width:100%;box-sizing:border-box;border:1px solid #bac8d7;border-radius:7px;padding:10px;font:inherit;resize:vertical}
+#wscInvoiceReview .invoice-totals{margin:10px 0 6px;background:#eef4f9;color:#203247;border-radius:8px;padding:10px 12px}
+#wscInvoiceReview .invoice-totals div{display:flex;justify-content:space-between;gap:12px}
+#wscInvoiceReview .invoice-totals dd{margin:0;font-variant-numeric:tabular-nums}
+#wscInvoiceDifference{font-weight:bold}
 #wscInvoicePdfLink a{display:inline-block;padding:12px 0;color:#1b4f83;font-weight:bold}
 #wscPostageScreen[hidden]{display:none!important} #wscPostageScreen{width:100%;max-width:1200px;margin:0 auto;box-sizing:border-box}
 #wscPostageScreen *{box-sizing:border-box} #wscPostageScreen .layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,350px);gap:18px;align-items:start}
@@ -1068,6 +1081,27 @@ input[type="reset"]:disabled,
     <div id="wscInvoiceDetails" class="wsc-invoice-card" hidden>
       <h3 id="wscInvoiceOrderHeading"></h3>
       <p id="wscInvoiceOrderStatus"></p>
+      <fieldset id="wscInvoiceReview" hidden>
+        <legend>Edit invoice</legend>
+        <p>This order has extra charges. Check the invoice lines against the Shopify order total before preparing the PDF.</p>
+        <h4>Extra charges and duties</h4>
+        <div id="wscInvoiceCharges"></div>
+        <details>
+          <summary id="wscInvoiceProductsLabel">Products</summary>
+          <div id="wscInvoiceProducts"></div>
+        </details>
+        <details>
+          <summary>Delivery and addresses</summary>
+          <div id="wscInvoiceShippingFields" class="invoice-fields"></div>
+          <div id="wscInvoiceAddressFields" class="invoice-fields"></div>
+        </details>
+        <dl class="invoice-totals">
+          <div><dt id="wscInvoiceVatLabel">VAT</dt><dd id="wscInvoiceVat"></dd></div>
+          <div><dt>Edited invoice total</dt><dd id="wscInvoiceDraftTotal"></dd></div>
+          <div><dt>Shopify order total</dt><dd id="wscInvoiceShopifyTotal"></dd></div>
+        </dl>
+        <p id="wscInvoiceDifference" role="status" aria-live="polite"></p>
+      </fieldset>
       <label for="wscInvoiceSupplyDate"><strong>Supply date</strong></label>
       <input id="wscInvoiceSupplyDate" type="date">
       <small>Check that this is the date the goods or services were supplied.</small>
@@ -2124,7 +2158,7 @@ function validateTradeShowFields() {
   
 <script>
 // Keep version.txt in sync with this version so installed apps can pick up releases.
-const WSC_VERSION = "2.0.30";
+const WSC_VERSION = "2.0.31";
 let scanner = null;
 let lookupInProgress = false;
 const productCache = new Map();
@@ -11390,11 +11424,129 @@ window.wscOpenPostageQuotes=async()=>{
   const id=name=>document.getElementById('wscInvoice'+name);
   const screen=()=>document.getElementById('wscShopifyInvoiceScreen');
   let selected=null,previewKey='',pdfUrl='',serial=0,busy=false,confirming=false,timer=null,mailUncertain=false;
+  const moneyPattern = /^(?:\d+(?:[.,]\d{0,2})?|[.,]\d{1,2})$/;
+  function formatMoney(cents, currency) {
+    return (cents / 100).toLocaleString('en-GB', {style:'currency', currency});
+  }
+  function clearReview() {
+    id('Review').hidden = true;
+    for (const name of ['Products', 'Charges', 'ShippingFields', 'AddressFields']) id(name).replaceChildren();
+    for (const section of id('Review').querySelectorAll('details')) section.open = false;
+    for (const name of ['Vat', 'DraftTotal', 'ShopifyTotal', 'Difference']) id(name).textContent = '';
+  }
+  function reviewField(parent, name, label, value, kind, required = false) {
+    const wrapper = document.createElement('label');
+    wrapper.textContent = label;
+    const field = document.createElement(kind === 'address' ? 'textarea' : 'input');
+    field.name = name;
+    field.required = required;
+    field.autocomplete = 'off';
+    if (kind === 'address') field.rows = 5;
+    if (kind === 'money') {
+      field.inputMode = 'decimal';
+      field.pattern = moneyPattern.source.slice(1, -1);
+      field.title = 'Enter an amount with up to two decimal places.';
+      field.value = (value / 100).toFixed(2);
+    } else {
+      if (kind === 'quantity') {
+        field.type = 'number';
+        field.min = '1';
+        field.step = '1';
+        field.inputMode = 'numeric';
+      }
+      field.value = value == null ? '' : value;
+    }
+    wrapper.append(field);
+    parent.append(wrapper);
+  }
+  function reviewLine(parent, note) {
+    const line = document.createElement('div');
+    line.className = 'invoice-line';
+    const fields = document.createElement('div');
+    fields.className = 'invoice-fields';
+    line.append(fields);
+    if (note) {
+      const detail = document.createElement('small');
+      detail.textContent = note;
+      line.append(detail);
+    }
+    parent.append(line);
+    return fields;
+  }
+  function showReview(review) {
+    if (!review) return;
+    const amountLabel = 'Amount excl. VAT (' + review.currency + ')';
+    review.charges.forEach((charge, index) => {
+      const note = [];
+      if (Number.isSafeInteger(charge.sourceAmount)) note.push('Shopify charge ' + formatMoney(charge.sourceAmount, review.currency));
+      if (charge.rates) note.push(charge.rates);
+      const fields = reviewLine(id('Charges'), note.join(' · '));
+      reviewField(fields, 'chargeTitle' + index, 'Charge description', charge.title, 'text', true);
+      reviewField(fields, 'chargeNet' + index, amountLabel, charge.net, 'money', true);
+    });
+    id('ProductsLabel').textContent = 'Products (' + review.items.length + ')';
+    review.items.forEach((item, index) => {
+      const fields = reviewLine(id('Products'), item.rates);
+      reviewField(fields, 'sku' + index, 'SKU', item.sku, 'text');
+      reviewField(fields, 'title' + index, 'Description', item.title, 'text', true);
+      reviewField(fields, 'quantity' + index, 'Quantity', item.quantity, 'quantity', true);
+      reviewField(fields, 'net' + index, 'Line total excl. VAT (' + review.currency + ')', item.net, 'money', true);
+    });
+    reviewField(id('ShippingFields'), 'shippingMethod', 'Delivery method', review.shippingMethod, 'text');
+    reviewField(id('ShippingFields'), 'shippingNet', 'Delivery excl. VAT (' + review.currency + ')', review.shippingNet, 'money', true);
+    reviewField(id('ShippingFields'), 'poNumber', 'Purchase order reference', review.poNumber, 'text');
+    reviewField(id('AddressFields'), 'address', 'Billing name and address', review.address, 'address', true);
+    reviewField(id('AddressFields'), 'shipAddress', 'Delivery name and address', review.shipAddress, 'address');
+    id('VatLabel').textContent = review.taxRates || 'VAT';
+    id('Vat').textContent = formatMoney(review.tax, review.currency);
+    id('ShopifyTotal').textContent = formatMoney(review.total, review.currency);
+    id('Review').hidden = false;
+    updateReviewTotal(readReview());
+  }
+  function readReview() {
+    const source = selected?.review;
+    if (!source) return null;
+    const value = name => id('Review').elements.namedItem(name).value.trim();
+    const cents = name => {
+      const raw = value(name);
+      if (!moneyPattern.test(raw)) return null;
+      const [whole, fraction = ''] = raw.replace(',', '.').split('.');
+      const amount = Number((whole || '0') + fraction.padEnd(2, '0'));
+      return Number.isSafeInteger(amount) ? amount : null;
+    };
+    return {
+      ...source,
+      items: source.items.map((item, i) => ({...item, title:value('title' + i), sku:value('sku' + i), quantity:Number(value('quantity' + i)), net:cents('net' + i)})),
+      charges: source.charges.map((charge, i) => ({...charge, title:value('chargeTitle' + i), net:cents('chargeNet' + i)})),
+      shippingMethod:value('shippingMethod'), shippingNet:cents('shippingNet'), poNumber:value('poNumber'),
+      address:value('address'), shipAddress:value('shipAddress')
+    };
+  }
+  function updateReviewTotal(review) {
+    const amounts = [...review.items, ...review.charges].map(row => row.net);
+    amounts.push(review.shippingNet, review.tax);
+    const total = amounts.every(Number.isSafeInteger) ? amounts.reduce((sum, cents) => sum + cents, 0) : null;
+    const valid = Number.isSafeInteger(total);
+    id('DraftTotal').textContent = valid ? formatMoney(total, review.currency) : '—';
+    const difference = review.total - total;
+    let message = 'Enter each amount to check the invoice total.';
+    if (valid) {
+      message = difference === 0 ? 'Totals match.' : 'Invoice is ' + formatMoney(Math.abs(difference), review.currency) + (difference > 0 ? ' below' : ' above') + ' the Shopify total. Check the line amounts.';
+    }
+    id('Difference').textContent = message;
+    return valid && difference === 0;
+  }
+  function invoiceRequest() {
+    const review = readReview();
+    return {orderId:selected.id, expectedUpdatedAt:selected.updatedAt, issueDate:selected.issueDate,
+      supplyDate:id('SupplyDate').value, ...(review ? {review} : {})};
+  }
   function clearPdf(){if(pdfUrl){URL.revokeObjectURL(pdfUrl);pdfUrl='';}previewKey='';id('PdfLink').replaceChildren();id('Send').disabled=true;}
-  function clear(){serial++;selected=null;mailUncertain=false;clearPdf();id('Search').value='';id('SearchStatus').textContent='';id('Results').replaceChildren();id('OrderHeading').textContent='';id('OrderStatus').textContent='';id('SupplyDate').value='';id('Recipient').value='';id('Message').textContent='';id('Details').hidden=true;}
+  function clearOrder(){selected=null;clearPdf();clearReview();id('OrderHeading').textContent='';id('OrderStatus').textContent='';id('SupplyDate').value='';id('Recipient').value='';id('Message').textContent='';id('Details').hidden=true;}
+  function clear(){serial++;mailUncertain=false;clearOrder();id('Search').value='';id('SearchStatus').textContent='';id('Results').replaceChildren();}
   function stopTimer(){if(timer!==null){clearInterval(timer);timer=null;}}
-  function setBusy(value,label){busy=value;for(const name of ['Search','Find','SupplyDate','Recipient','Preview'])id(name).disabled=value;id('Send').disabled=value||!previewKey||mailUncertain;if(value)wscBOMLoading(label||'Processing…');else wscBOMLoadingEnd();}
-  const currentKey=()=>selected?[selected.id,selected.updatedAt,selected.issueDate,id('SupplyDate').value].join('|'):'';
+  function setBusy(value,label){busy=value;for(const name of ['Search','Find','SupplyDate','Recipient','Review','Preview'])id(name).disabled=value;id('Send').disabled=value||!previewKey||mailUncertain;if(value)wscBOMLoading(label||'Processing…');else wscBOMLoadingEnd();}
+  const currentKey=()=>selected?JSON.stringify(invoiceRequest()):'';
   function current(seq,staff){return serial===seq && !screen().hidden && !!staff && wscPdfStaffEmail()===staff;}
   window.wscClearShopifyInvoices=()=>{stopTimer();clear();};
   window.wscCloseShopifyInvoices=()=>wscCloseManager('post');
@@ -11410,17 +11562,18 @@ window.wscOpenPostageQuotes=async()=>{
     }catch(error){window.showWSCMessage('Shopify Invoices',String(error.message||error));}finally{setBusy(false);}
   };
   async function choose(order){
-    if(busy)return;clearPdf();selected=null;id('Details').hidden=true;id('Message').textContent='';const seq=++serial,staff=String(window.getCurrentStaffEmail?.()||'').toLowerCase();setBusy(true,'Loading Shopify order…');
+    if(busy)return;clearOrder();const seq=++serial,staff=String(window.getCurrentStaffEmail?.()||'').toLowerCase();setBusy(true,'Loading Shopify order…');
     try{
       const result=await wscAdminRequest('getShopifyInvoiceOrder',{orderId:order.id});if(!current(seq,staff))return;
       selected=result.order;if(!selected?.id||!selected.updatedAt||!selected.issueDate)throw new Error('Shopify did not return the complete order.');
       id('OrderHeading').textContent='Order '+selected.name;id('OrderStatus').textContent='Payment: '+String(selected.status||'Unknown').replace(/_/g,' ');
+      showReview(selected.review);id('SearchStatus').textContent='';
       id('SupplyDate').value=selected.date||'';id('Recipient').value=selected.email||'';id('Details').hidden=false;id('Details').scrollIntoView({behavior:'smooth',block:'start'});
     }catch(error){if(current(seq,staff))id('SearchStatus').textContent=String(error.message||error);}finally{setBusy(false);}
   }
   id('Find').addEventListener('click',async()=>{
     if(busy)return;const term=id('Search').value.trim();if(!/^[A-Za-z0-9#][A-Za-z0-9#_.-]{1,79}$/.test(term)){id('SearchStatus').textContent='Enter at least two characters from the order number.';return;}
-    clearPdf();selected=null;id('Details').hidden=true;id('Results').replaceChildren();id('SearchStatus').textContent='';const seq=++serial,staff=String(window.getCurrentStaffEmail?.()||'').toLowerCase();setBusy(true,'Searching Shopify orders…');
+    clearOrder();id('Results').replaceChildren();id('SearchStatus').textContent='';const seq=++serial,staff=String(window.getCurrentStaffEmail?.()||'').toLowerCase();setBusy(true,'Searching Shopify orders…');
     try{
       const result=await wscAdminRequest('searchShopifyInvoiceOrders',{term});if(!current(seq,staff))return;
       const rows=Array.isArray(result.orders)?result.orders:[];id('SearchStatus').textContent=rows.length?(rows.length+' order(s) found'+(result.more?' — enter more of the number to narrow the results.':'.')):'No matching orders found. Older orders may require additional Shopify access.';
@@ -11428,14 +11581,34 @@ window.wscOpenPostageQuotes=async()=>{
     }catch(error){if(current(seq,staff))id('SearchStatus').textContent=String(error.message||error);}finally{setBusy(false);}
   });
   id('Search').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();id('Find').click();}});
-  id('Search').addEventListener('input',()=>{if(!busy){serial++;selected=null;clearPdf();id('Results').replaceChildren();id('Details').hidden=true;id('SearchStatus').textContent='';}});
+  id('Search').addEventListener('input',()=>{if(!busy){serial++;clearOrder();id('Results').replaceChildren();id('SearchStatus').textContent='';}});
+  id('Review').addEventListener('input',()=>{
+    if (!selected?.review) return;
+    const hadPreview = !!previewKey;
+    clearPdf();
+    updateReviewTotal(readReview());
+    if (!mailUncertain) id('Message').textContent = hadPreview ? 'Prepare the PDF again to include your changes.' : '';
+  });
   id('SupplyDate').addEventListener('change',()=>{clearPdf();id('Message').textContent='Prepare the invoice again after changing the supply date.';});
   id('Preview').addEventListener('click',async()=>{
     if(busy||!selected)return;if(!/^\d{4}-\d{2}-\d{2}$/.test(id('SupplyDate').value)){id('Message').textContent='Enter the date of supply.';return;}
-    clearPdf();id('Message').textContent='';const seq=serial,staff=String(window.getCurrentStaffEmail?.()||'').toLowerCase(),order=selected,date=id('SupplyDate').value;setBusy(true,'Preparing invoice PDF…');
+    const request = invoiceRequest();
+    if (request.review) {
+      const invalid = Array.from(id('Review').elements).find(field => !field.validity.valid || (field.required && !field.value.trim()));
+      if (invalid) {
+        const section = invalid.closest('details');
+        if (section) section.open = true;
+        invalid.focus();
+        invalid.reportValidity();
+        id('Message').textContent = 'Check ' + invalid.labels[0].textContent.trim() + ' before preparing the PDF.';
+        return;
+      }
+      if (!updateReviewTotal(request.review)) { id('Message').textContent = id('Difference').textContent; return; }
+    }
+    clearPdf();id('Message').textContent='';const seq=serial,staff=String(window.getCurrentStaffEmail?.()||'').toLowerCase(),requestedKey=JSON.stringify(request);setBusy(true,'Preparing invoice PDF…');
     try{
       if(!await window.wscPdfAllowed('SHOPIFY_INVOICE','request')||!current(seq,staff))return;
-      const result=await wscAdminRequest('getShopifyInvoicePdf',{orderId:order.id,expectedUpdatedAt:order.updatedAt,supplyDate:date,issueDate:order.issueDate});if(!current(seq,staff))return;
+      const result=await wscAdminRequest('getShopifyInvoicePdf',request);if(!current(seq,staff)||currentKey()!==requestedKey)return;
       if(!result.pdfBase64)throw new Error('The PDF could not be prepared.');const raw=atob(result.pdfBase64),bytes=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
       pdfUrl=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));
       const readyUrl=pdfUrl, button=document.createElement('button');
@@ -11450,13 +11623,13 @@ window.wscOpenPostageQuotes=async()=>{
         }finally{button.disabled=false;}
       };
       id('PdfLink').append(button);
-      previewKey=currentKey();id('Message').textContent='Review the PDF and recipient before emailing.';
+      previewKey=requestedKey;id('Message').textContent='Review the PDF and recipient before emailing.';
     }catch(error){if(current(seq,staff))id('Message').textContent=String(error.message||error);}finally{setBusy(false);}
   });
   id('Send').addEventListener('click',async()=>{
     if(busy||confirming||!selected||mailUncertain)return;if(!previewKey||previewKey!==currentKey()){clearPdf();id('Message').textContent='Prepare and check the invoice first.';return;}
     const recipient=id('Recipient').value.trim();if(!/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(recipient)){id('Message').textContent='Enter one valid recipient email address.';return;}
-    const seq=serial,staff=String(window.getCurrentStaffEmail?.()||'').toLowerCase(),order=selected,date=id('SupplyDate').value,confirmedPreview=previewKey;
+    const seq=serial,staff=String(window.getCurrentStaffEmail?.()||'').toLowerCase(),order=selected,confirmedPreview=previewKey;
     let confirmed=false;confirming=true;
     try{
       if(!await window.wscPdfAllowed('SHOPIFY_INVOICE','request')||!current(seq,staff))return;
@@ -11470,7 +11643,7 @@ window.wscOpenPostageQuotes=async()=>{
     if(!window.crypto?.randomUUID){id('Message').textContent='Your browser cannot safely start this email. Please use an up-to-date browser.';return;}
     const requestId=window.crypto.randomUUID();setBusy(true,'Emailing the invoice…');
     try{
-      await wscAdminRequest('emailShopifyInvoice',{orderId:order.id,expectedUpdatedAt:order.updatedAt,supplyDate:date,issueDate:order.issueDate,recipient,requestId});if(!current(seq,staff))return;
+      await wscAdminRequest('emailShopifyInvoice',{...invoiceRequest(),recipient,requestId});if(!current(seq,staff))return;
       clear();id('SearchStatus').textContent='Invoice emailed. The order details have been cleared from WSC.';
     }catch(error){if(current(seq,staff)){mailUncertain=true;id('Message').textContent='The email outcome could not be confirmed: '+String(error.message||error)+'. Check the sending mailbox and recipient before trying again.';}}
     finally{setBusy(false);}
